@@ -4,6 +4,9 @@
 [ext_resource type="PackedScene" path="res://ui/build_menu.tscn" id="2_build_menu"]
 [ext_resource type="PackedScene" path="res://ui/happiness_panel.tscn" id="3_happiness_panel"]
 [ext_resource type="Script" path="res://scripts/smiley.gd" id="4_smiley"]
+[ext_resource type="PackedScene" path="res://milestones/milestone_banner.tscn" id="5_banner"]
+[ext_resource type="PackedScene" path="res://bank/bank_window.tscn" id="6_bank_window"]
+[ext_resource type="PackedScene" path="res://bank/final_notice.tscn" id="7_final_notice"]
 
 [sub_resource type="StyleBoxFlat" id="bar_style"]
 bg_color = Color(0.08, 0.1, 0.13, 0.82)
@@ -83,6 +86,15 @@ custom_minimum_size = Vector2(120, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "$20,000"
+vertical_alignment = 1
+
+[node name="DebtLabel" type="Label" parent="Root/TopBar/Margin/Row"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.35, 0.3, 1)
+theme_override_font_sizes/font_size = 16
+text = "Bank warning 3/6"
 vertical_alignment = 1
 
 [node name="PopulationLabel" type="Label" parent="Root/TopBar/Margin/Row"]
@@ -196,6 +208,14 @@ layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
 
+[node name="BankButton" type="Button" parent="Root/TopBar/Margin/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(54, 0)
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Loans and milestones (M)"
+text = "Bank"
+
 [node name="SaveButton" type="Button" parent="Root/TopBar/Margin/Row"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(54, 0)
@@ -243,9 +263,9 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -450.0
+offset_left = -480.0
 offset_top = -104.0
-offset_right = 450.0
+offset_right = 480.0
 offset_bottom = -80.0
 grow_horizontal = 2
 grow_vertical = 0
@@ -254,7 +274,7 @@ theme_override_colors/font_color = Color(1, 1, 1, 0.8)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.6)
 theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 13
-text = "B build menu · H happiness · click a home to inspect · WASD pan · wheel zoom · Q/E rotate · right click / Esc cancel · Space pause"
+text = "B build menu · H happiness · M bank · click a home to inspect · WASD pan · wheel zoom · Q/E rotate · right click / Esc cancel · Space pause"
 horizontal_alignment = 1
 
 [node name="BuildMenu" parent="Root" instance=ExtResource("2_build_menu")]
@@ -366,6 +386,35 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
+[node name="MilestoneBanner" parent="Root" instance=ExtResource("5_banner")]
+unique_name_in_owner = true
+layout_mode = 1
+
+[node name="AutosaveLabel" type="Label" parent="Root"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -40.0
+offset_right = 200.0
+offset_bottom = -16.0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.7)
+theme_override_constants/outline_size = 4
+text = "Autosaved"
+
+[node name="BankWindow" parent="Root" instance=ExtResource("6_bank_window")]
+unique_name_in_owner = true
+layout_mode = 1
+
+[node name="FinalNotice" parent="Root" instance=ExtResource("7_final_notice")]
+unique_name_in_owner = true
+layout_mode = 1
+
 [node name="EndPanel" type="PanelContainer" parent="Root"]
 unique_name_in_owner = true
 visible = false
@@ -413,13 +462,6 @@ autowrap_mode = 3
 layout_mode = 2
 theme_override_constants/separation = 12
 alignment = 1
-
-[node name="KeepPlayingButton" type="Button" parent="Root/EndPanel/Margin/VBox/Buttons"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(140, 40)
-layout_mode = 2
-focus_mode = 0
-text = "Keep playing"
 
 [node name="RestartButton" type="Button" parent="Root/EndPanel/Margin/VBox/Buttons"]
 unique_name_in_owner = true

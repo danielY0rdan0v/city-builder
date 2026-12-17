@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="MilestoneData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://milestones/milestone_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Small town"
+population = 300
+bonus_money = 5000
+loan_limit = 20000

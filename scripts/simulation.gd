@@ -7,7 +7,8 @@ signal month_passed(stats: Dictionary)
 signal money_changed(amount: int)
 signal time_state_changed(paused: bool, speed: int)
 signal game_over()
-signal game_won()
+## Sent at the end of each real monthly tick (not after loading), with the new month number.
+signal month_ended(month: int)
 ## Sent whenever land value changes. One value (0 to 1) per cell, row by row.
 signal land_value_changed(values: PackedFloat32Array)
 ## Sent once a month after traffic is worked out.
@@ -15,12 +16,14 @@ signal traffic_changed()
 ## Short news for the player, for example "A fire destroyed a home".
 signal city_event(text: String)
 
-enum State { PLAYING, PAUSED, GAME_OVER, WON }
+enum State { PLAYING, PAUSED, GAME_OVER }
 
 @export var grid: CityGrid
 @export var sfx: Sfx
 ## Works out every home's happiness each month (a child node of this one).
 @export var happiness: HappinessSystem
+## Milestones, loans and the debt counter (see bank/bank.gd).
+@export var bank: Bank
 
 @export_group("Balance")
 @export var starting_money: int = 20000
@@ -28,8 +31,6 @@ enum State { PLAYING, PAUSED, GAME_OVER, WON }
 @export var month_length: float = 10.0
 ## Homes within this many cells of a factory get smoke and can't level up.
 @export var smoke_radius: int = 3
-@export var win_population: int = 1000
-@export var months_in_debt_to_lose: int = 3
 @export var max_level_ups_per_month: int = 5
 ## City population needed before buildings may reach level 2 and level 3.
 @export var population_for_level_2: int = 100
@@ -90,8 +91,6 @@ var demand_offices: float = 0.0
 var state: State = State.PLAYING
 var speed: int = 1
 
-var _months_in_debt: int = 0
-var _has_won: bool = false
 ## Homes that have a factory within the smoke radius, worked out once per month.
 var _smoky_homes: Dictionary[Building, bool] = {}
 ## Land value of every cell, 0 to 1. Index = cell.y * grid_size + cell.x.
@@ -135,6 +134,8 @@ func _ready() -> void:
 	add_child(_timer)
 	_timer.start()
 	_update_demand(_count())
+	if bank != null:
+		bank.bank_lost.connect(lose)
 	grid.building_placed.connect(_on_grid_changed)
 	grid.building_removed.connect(_on_grid_changed)
 	_recompute_land_value()
@@ -182,7 +183,7 @@ func toggle_pause() -> void:
 
 
 func set_paused(value: bool) -> void:
-	if state == State.GAME_OVER or state == State.WON:
+	if state == State.GAME_OVER:
 		return
 	state = State.PAUSED if value else State.PLAYING
 	_timer.paused = value
@@ -199,12 +200,13 @@ func set_speed(new_speed: int) -> void:
 	time_state_changed.emit(is_paused(), speed)
 
 
-## After winning, the player may keep building.
-func keep_playing() -> void:
-	if state == State.WON:
-		state = State.PLAYING
-		_timer.paused = false
-		time_state_changed.emit(false, speed)
+## The bank has taken the city (6 months in debt). Shows the game over screen.
+func lose() -> void:
+	if state == State.GAME_OVER:
+		return
+	state = State.GAME_OVER
+	_timer.stop()
+	game_over.emit()
 
 
 func restart() -> void:
@@ -355,22 +357,17 @@ func run_month() -> void:
 	# 7b. Fires in buildings that no fire station covers.
 	_start_fires(homes, factories, offices)
 
-	# 8. Lose and win.
-	_months_in_debt = _months_in_debt + 1 if money < 0 else 0
+	# 8. Bank: milestone bonuses, loan payments and the debt counter. The game
+	# never ends by itself any more; only the bank can end it (see Bank).
+	if bank != null:
+		var bank_change: int = bank.on_month_tick(money, population)
+		money += bank_change
+		change += bank_change
 	month += 1
 	_announce_unlocks()
 	_emit_stats(change, income, upkeep, level_ups)
 	money_changed.emit(money)
-
-	if _months_in_debt >= months_in_debt_to_lose:
-		state = State.GAME_OVER
-		_timer.stop()
-		game_over.emit()
-	elif population >= win_population and not _has_won:
-		_has_won = true
-		state = State.WON
-		_timer.paused = true
-		game_won.emit()
+	month_ended.emit(month)
 
 
 func _count() -> Dictionary:
@@ -494,8 +491,6 @@ func to_save_data() -> Dictionary:
 	return {
 		"money": money,
 		"month": month,
-		"months_in_debt": _months_in_debt,
-		"has_won": _has_won,
 		"announced": _announced_unlocks.keys().map(func(k: StringName) -> String: return String(k)),
 	}
 
@@ -504,12 +499,12 @@ func to_save_data() -> Dictionary:
 func from_save_data(data: Dictionary) -> void:
 	money = int(data.get("money", starting_money))
 	month = int(data.get("month", 1))
-	_months_in_debt = int(data.get("months_in_debt", 0))
-	_has_won = bool(data.get("has_won", false))
+	# Older saves also have "months_in_debt" and "has_won"; the Bank keeps the
+	# debt counter now and there is no win, so those are ignored.
 	_announced_unlocks.clear()
 	for key: Variant in data.get("announced", []):
 		_announced_unlocks[StringName(str(key))] = true
-	if state == State.GAME_OVER or state == State.WON:
+	if state == State.GAME_OVER:
 		state = State.PLAYING
 		_timer.paused = false
 		if _timer.is_stopped():
@@ -894,7 +889,7 @@ func _emit_stats(money_change: int, income: int = 0, upkeep: int = 0, level_ups:
 		"demand_offices": demand_offices,
 		"happiness": happiness.city_happiness,
 		"level_ups": level_ups,
-		"months_in_debt": _months_in_debt,
+		"months_in_debt": bank.debt_months if bank != null else 0,
 		"educated": educated,
 		"graduates": graduates,
 		"safety": safety,

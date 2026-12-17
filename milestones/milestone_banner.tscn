@@ -1,0 +1,48 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://milestones/milestone_banner.gd" id="1_banner"]
+
+[sub_resource type="StyleBoxFlat" id="bg_style"]
+bg_color = Color(0.07, 0.08, 0.11, 0.92)
+border_width_top = 2
+border_width_bottom = 2
+border_color = Color(1, 0.82, 0.3, 0.6)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+content_margin_left = 32.0
+content_margin_right = 32.0
+
+[node name="MilestoneBanner" type="Control"]
+layout_mode = 3
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 80.0
+grow_horizontal = 2
+mouse_filter = 2
+script = ExtResource("1_banner")
+
+[node name="BannerBg" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 13
+anchor_left = 0.5
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -360.0
+offset_right = 360.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("bg_style")
+
+[node name="BannerLabel" type="Label" parent="BannerBg"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.82, 0.3, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.6)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 32
+text = "Small town reached!  +5,000"
+horizontal_alignment = 1
+vertical_alignment = 1

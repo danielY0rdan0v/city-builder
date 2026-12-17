@@ -6,17 +6,17 @@ The full design is in [`docs/city-builder-prototype.md`](docs/city-builder-proto
 
 ## Play it (Windows)
 
-**[Download City Builder for Windows, with per-home happiness](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-happiness-windows.zip)** (newest version, phase 9, 39 MB zip)
+**[Download City Builder for Windows, with endless mode and the bank](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-endless-bank-windows.zip)** (newest version, phase 10, 39 MB zip)
 
-![Inspecting a home's happiness](docs/screenshots/happiness/inspect_panel_and_h_view.png)
+![The bank window](docs/screenshots/bank/bank_window.png)
 
-Older versions: [phase 8, build menu](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-build-menu-windows.zip), [phase 7, Kenney look with the old toolbar](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-kenney-windows.zip), [simple block models](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-windows.zip)
+Older versions: [phase 9, per-home happiness](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-happiness-windows.zip), [phase 8, build menu](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-build-menu-windows.zip), [phase 7, Kenney look with the old toolbar](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-kenney-windows.zip), [simple block models](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-windows.zip)
 
 1. Download the zip and unzip it.
 2. Double-click **CityBuilder.exe**. You don't need to install anything.
 3. If Windows says "Windows protected your PC", click **More info → Run anyway**.
 
-Controls: WASD to move, mouse wheel to zoom, Q/E to turn, B for the build menu. Reach 1,000 people to win.
+Controls: WASD to move, mouse wheel to zoom, Q/E to turn, B for the build menu, M for the bank. The game never ends unless the bank takes your city.
 
 ## How to open it
 
@@ -44,6 +44,8 @@ Controls: WASD to move, mouse wheel to zoom, Q/E to turn, B for the build menu. 
 | School / University | 7 / 8 |
 | City hall / Police / Fire station | 9 / 0 / - |
 | Save / Load | F5 / F9 (or the Save and Load buttons) |
+| Load the autosave | F10 (the game autosaves every 12 months) |
+| Bank | M or the Bank button; gamepad Back. Left / right change the loan amount, Esc closes |
 | Inspect a home | Left click it with no tool picked. Esc or a click elsewhere closes the panel |
 | Happiness view | H (or the Happiness button); gamepad X |
 | Test keys (editor only) | With a home's panel open: F6 prints its breakdown, F7 sets it to 20, F8 to 90 |
@@ -55,8 +57,11 @@ Start with $20,000. Drag out a road, then put homes next to it. Every 10 seconds
 month passes: people move in, pay taxes, and the demand bars at the top show what the
 city wants next (Homes, Factories, Offices). Full buildings grow taller once the city
 has 100 people (level 2) and 400 people (level 3). Homes within 3 cells of a factory
-get smoke and never grow. Reach 1,000 people to win. Stay in debt for 3 months and
-it's game over.
+get smoke and never grow. There is no win: the city grows through milestones (Small town
+at 300 people, Town 1,000, City 5,000, Big city 20,000, Metropolis 50,000), and each one
+pays a bonus and raises how much the bank will lend. Loans cost 5% and are paid back over
+24 months. After 3 months in debt the bank warns you; after 6 it sends a final notice, and
+if you can't (or won't) borrow back above $0, the bank takes your city.
 
 ## Build progress
 
@@ -82,7 +87,9 @@ it's game over.
 
 - [x] **Phase 9: Per-home happiness** (branch `phase-9-happiness`, brief in [`docs/briefs/happiness.md`](docs/briefs/happiness.md)). Every home has a happiness score from 0 to 100: 50 plus 10 each for a park, school, police and fire station in reach, 5 for land value above 0.6, minus 20 for factory smoke, up to 20 for unemployment and 10 for a jammed commute. It moves at most 10 a month towards that target. Happy homes fill faster (x0.5 at 0, x1.5 at 100), level 2 homes need 70 to reach level 3, and below 30 one resident leaves each month. City happiness (the average) replaces attractiveness, and the top bar shows it with a smiley. Click a home to see the reasons, press H to colour homes red to green, and placing a park, school, police or fire station shows a ring of exactly the cells it will reach. Saves are now version 2; older saves load with every home at 50. Tune everything in `config/happiness_config.tres`.
 
-Each phase branch includes all the phases before it, so `phase-9-happiness` is the newest full game.
+- [x] **Phase 10: Endless mode, milestones and the bank** (branch `phase-10-endless-bank`, brief in [`docs/briefs/endless-bank.md`](docs/briefs/endless-bank.md)). The 1,000 people win is gone. Six milestones (Village, Small town, Town, City, Big city, Metropolis) each pay a one-time bonus, show a gold banner and raise the bank's loan limit ($5,000 up to $1,000,000). Press M for the bank: up to 3 loans at once, 5% interest, 24 monthly payments, and early pay off of what is left. Debt now has 6 months of grace with warnings at 3, then a final notice that lets you open the bank or give up; with no room to borrow it is game over straight away. The game autosaves every 12 months to `user://autosave.json` (F10 loads it). Saves are now version 3; older saves load with the milestone that fits their population and no bonus. Tune it in `bank/bank_config.tres` and `milestones/*.tres`.
+
+Each phase branch includes all the phases before it, so `phase-10-endless-bank` is the newest full game.
 
 ## Credits
 
@@ -94,7 +101,9 @@ Each phase branch includes all the phases before it, so `phase-9-happiness` is t
 |---|---|
 | `project.godot` | Project settings, including the Input Map |
 | `main.tscn` | Main scene: ground, light, camera rig, grid, simulation, builder, HUD |
-| `hud.tscn` | Top bar, bottom bar, build menu and win / game over panel |
+| `hud.tscn` | Top bar, bottom bar, build menu, bank window and game over panel |
+| `bank/` | The bank (`bank.gd`), loans, its window, the final notice and `bank_config.tres` |
+| `milestones/` | One `.tres` per milestone, the list, and the banner |
 | `ui/build_menu.tscn`, `ui/build_card.tscn` | The slide-up build menu and one card |
 | `scripts/build_menu.gd`, `scripts/build_card.gd` | Tabs, slide animation, card states |
 | `scripts/building_catalog.gd` | Finds every building `.tres` file |

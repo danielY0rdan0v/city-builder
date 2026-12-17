@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="MilestoneList" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://milestones/milestone_list.gd" id="1_list"]
+[ext_resource type="Script" path="res://milestones/milestone_data.gd" id="1_data"]
+[ext_resource type="Resource" path="res://milestones/village.tres" id="2_village"]
+[ext_resource type="Resource" path="res://milestones/small_town.tres" id="3_small_town"]
+[ext_resource type="Resource" path="res://milestones/town.tres" id="4_town"]
+[ext_resource type="Resource" path="res://milestones/city.tres" id="5_city"]
+[ext_resource type="Resource" path="res://milestones/big_city.tres" id="6_big_city"]
+[ext_resource type="Resource" path="res://milestones/metropolis.tres" id="7_metropolis"]
+
+[resource]
+script = ExtResource("1_list")
+milestones = Array[ExtResource("1_data")]([ExtResource("2_village"), ExtResource("3_small_town"), ExtResource("4_town"), ExtResource("5_city"), ExtResource("6_big_city"), ExtResource("7_metropolis")])

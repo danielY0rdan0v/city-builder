@@ -10,6 +10,7 @@ extends CanvasLayer
 @export var save_game: SaveGame
 @export var traffic: Traffic
 @export var happiness_view: HappinessView
+@export var bank: Bank
 
 @onready var _money_label: Label = %MoneyLabel
 @onready var _population_label: Label = %PopulationLabel
@@ -24,7 +25,11 @@ extends CanvasLayer
 @onready var _end_panel: PanelContainer = %EndPanel
 @onready var _end_title: Label = %EndTitle
 @onready var _end_text: Label = %EndText
-@onready var _keep_playing_button: Button = %KeepPlayingButton
+@onready var _banner: MilestoneBanner = %MilestoneBanner
+@onready var _bank_window: BankWindow = %BankWindow
+@onready var _final_notice: FinalNotice = %FinalNotice
+@onready var _debt_label: Label = %DebtLabel
+@onready var _autosave_label: Label = %AutosaveLabel
 @onready var _restart_button: Button = %RestartButton
 @onready var _info_label: Label = %InfoLabel
 @onready var _build_menu: BuildMenu = %BuildMenu
@@ -60,6 +65,8 @@ func _ready() -> void:
 	simulation.happiness.city_happiness_changed.connect(_on_city_happiness_changed)
 	_on_city_happiness_changed(simulation.happiness.city_happiness)
 
+	_setup_bank()
+
 	_build_menu.setup(simulation, builder.sfx)
 	_build_button.pressed.connect(_build_menu.toggle)
 	_build_menu.open_changed.connect(_build_button.set_pressed_no_signal)
@@ -68,7 +75,6 @@ func _ready() -> void:
 	_pause_button.pressed.connect(simulation.toggle_pause)
 	_speed1_button.pressed.connect(simulation.set_speed.bind(1))
 	_speed3_button.pressed.connect(simulation.set_speed.bind(3))
-	_keep_playing_button.pressed.connect(_on_keep_playing)
 	(%SaveButton as Button).pressed.connect(func() -> void: save_game.save_game())
 	(%LoadButton as Button).pressed.connect(_on_load_pressed)
 	_restart_button.pressed.connect(simulation.restart)
@@ -77,7 +83,6 @@ func _ready() -> void:
 	simulation.money_changed.connect(_on_money_changed)
 	simulation.time_state_changed.connect(_on_time_state_changed)
 	simulation.game_over.connect(_on_game_over)
-	simulation.game_won.connect(_on_game_won)
 	simulation.city_event.connect(show_event)
 	builder.tool_changed.connect(_on_tool_changed)
 
@@ -87,7 +92,12 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("pause"):
+	if _final_notice.visible:
+		return  # the final notice waits for an answer; nothing else may unpause
+	if event.is_action_pressed("open_bank"):
+		_bank_window.toggle()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("pause"):
 		simulation.toggle_pause()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("cancel") and _happiness_panel.is_open():
@@ -236,27 +246,113 @@ func _on_time_state_changed(paused: bool, speed: int) -> void:
 
 func _on_game_over() -> void:
 	builder.set_tool(Builder.Tool.NONE)
+	_bank_window.close()
+	_final_notice.visible = false
 	_end_title.text = "Game over"
-	_end_text.text = "The city was in debt for 3 months in a row.\nThe bank has taken the keys to city hall."
-	_keep_playing_button.visible = false
+	_end_text.text = "The bank has taken your city."
 	_end_panel.visible = true
 
 
-func _on_game_won() -> void:
-	_end_title.text = "You win!"
-	_end_text.text = "Your city has reached %s people." % _group_digits(simulation.win_population)
-	_keep_playing_button.visible = true
-	_end_panel.visible = true
+# --- Bank, milestones and autosave ------------------------------------------
+
+func _setup_bank() -> void:
+	_bank_window.setup(bank, simulation)
+	(%BankButton as Button).pressed.connect(_bank_window.toggle)
+	_bank_window.closed.connect(_on_bank_window_closed)
+	bank.milestone_reached.connect(_on_milestone_reached)
+	bank.debt_warning.connect(_on_debt_warning)
+	bank.debt_cleared.connect(_update_debt_label)
+	bank.changed.connect(_update_debt_label)
+	bank.final_notice.connect(_on_final_notice)
+	_final_notice.open_bank_pressed.connect(_bank_window.open)
+	_final_notice.give_up_pressed.connect(_on_give_up)
+	save_game.autosaved.connect(_on_autosaved)
+	save_game.loaded.connect(func() -> void:
+		_final_mode = false
+		_final_notice.visible = false
+		_bank_window.close())
+	_update_debt_label()
+
+
+func _on_milestone_reached(data: MilestoneData, _index: int) -> void:
+	var text: String = "%s reached!" % data.display_name
+	if data.bonus_money > 0:
+		text += "  +$%s" % _group_digits(data.bonus_money)
+	_banner.show_message(text)
+	if builder.sfx != null:
+		builder.sfx.play_chime()
+	# The money label flashes green for 0.6 s.
+	var flash: Tween = create_tween()
+	_money_label.modulate = Color(0.5, 1.0, 0.5)
+	flash.tween_property(_money_label, "modulate", Color.WHITE, 0.6)
+
+
+func _on_debt_warning(months: int, limit: int) -> void:
+	_banner.show_message("Bank warning: %d of %d months in debt" % [months, limit], false)
+	if builder.sfx != null:
+		builder.sfx.play_error()
+	_update_debt_label()
+
+
+## The red "Bank warning 3/6" next to the money, pulsing once a second.
+var _debt_pulse: Tween
+
+
+func _update_debt_label() -> void:
+	var months: int = bank.debt_months
+	var warn: bool = months >= bank.config.warn_months
+	_debt_label.visible = warn
+	if warn:
+		_debt_label.text = "Bank warning %d/%d" % [months, bank.config.lose_months]
+		if _debt_pulse == null or not _debt_pulse.is_valid():
+			_debt_pulse = create_tween().set_loops()
+			_debt_pulse.tween_property(_debt_label, "modulate:a", 0.6, 0.5)
+			_debt_pulse.tween_property(_debt_label, "modulate:a", 1.0, 0.5)
+	elif _debt_pulse != null:
+		_debt_pulse.kill()
+		_debt_pulse = null
+
+
+## True from the final notice until the player has answered it.
+var _final_mode: bool = false
+
+
+func _on_final_notice() -> void:
+	_bank_window.close()
+	simulation.set_paused(true)
+	_final_mode = true
+	_final_notice.open()
+
+
+func _on_give_up() -> void:
+	_final_mode = false
+	bank.lose()
+
+
+## Closing the Bank after the final notice: back to 0 or more saves the city.
+func _on_bank_window_closed() -> void:
+	if not _final_mode:
+		return
+	_final_mode = false
+	if simulation.money >= 0:
+		bank.recheck_debt(simulation.money)
+		simulation.set_paused(false)
+	else:
+		bank.lose()
+
+
+func _on_autosaved() -> void:
+	_autosave_label.visible = true
+	_autosave_label.modulate.a = 0.7
+	var tween: Tween = create_tween()
+	tween.tween_interval(1.2)
+	tween.tween_property(_autosave_label, "modulate:a", 0.0, 0.3)
+	tween.tween_callback(func() -> void: _autosave_label.visible = false)
 
 
 func _on_load_pressed() -> void:
 	if save_game.load_game():
 		_end_panel.visible = false
-
-
-func _on_keep_playing() -> void:
-	_end_panel.visible = false
-	simulation.keep_playing()
 
 
 ## 20000 -> "20,000"

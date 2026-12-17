@@ -25,6 +25,9 @@
 [ext_resource type="Script" path="res://scripts/happiness_system.gd" id="23_happiness"]
 [ext_resource type="Resource" path="res://config/happiness_config.tres" id="24_happiness_config"]
 [ext_resource type="Script" path="res://scripts/happiness_view.gd" id="25_happiness_view"]
+[ext_resource type="Script" path="res://bank/bank.gd" id="26_bank"]
+[ext_resource type="Resource" path="res://bank/bank_config.tres" id="27_bank_config"]
+[ext_resource type="Resource" path="res://milestones/milestones.tres" id="28_milestones"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
 sky_top_color = Color(0.36, 0.56, 0.82, 1)
@@ -103,11 +106,12 @@ script = ExtResource("19_renderer")
 script = ExtResource("3_grid")
 renderer = NodePath("../CityRenderer")
 
-[node name="Simulation" type="Node" parent="." node_paths=PackedStringArray("grid", "sfx", "happiness")]
+[node name="Simulation" type="Node" parent="." node_paths=PackedStringArray("grid", "sfx", "happiness", "bank")]
 script = ExtResource("4_sim")
 grid = NodePath("../CityGrid")
 sfx = NodePath("../Sfx")
 happiness = NodePath("HappinessSystem")
+bank = NodePath("../Bank")
 city_hall_type = ExtResource("16_city_hall")
 
 [node name="HappinessSystem" type="Node" parent="Simulation"]
@@ -137,21 +141,29 @@ script = ExtResource("22_traffic")
 simulation = NodePath("../Simulation")
 grid = NodePath("../CityGrid")
 
+[node name="Bank" type="Node" parent="." node_paths=PackedStringArray("simulation")]
+script = ExtResource("26_bank")
+simulation = NodePath("../Simulation")
+config = ExtResource("27_bank_config")
+milestone_list = ExtResource("28_milestones")
+
 [node name="HappinessView" type="Node" parent="." node_paths=PackedStringArray("simulation", "grid")]
 script = ExtResource("25_happiness_view")
 simulation = NodePath("../Simulation")
 grid = NodePath("../CityGrid")
 
-[node name="SaveGame" type="Node" parent="." node_paths=PackedStringArray("simulation", "grid", "builder")]
+[node name="SaveGame" type="Node" parent="." node_paths=PackedStringArray("simulation", "grid", "builder", "bank")]
 script = ExtResource("20_save")
 simulation = NodePath("../Simulation")
 grid = NodePath("../CityGrid")
 builder = NodePath("../Builder")
+bank = NodePath("../Bank")
 
-[node name="HUD" parent="." node_paths=PackedStringArray("simulation", "builder", "land_value_overlay", "save_game", "traffic", "happiness_view") instance=ExtResource("11_hud")]
+[node name="HUD" parent="." node_paths=PackedStringArray("simulation", "builder", "land_value_overlay", "save_game", "traffic", "happiness_view", "bank") instance=ExtResource("11_hud")]
 simulation = NodePath("../Simulation")
 builder = NodePath("../Builder")
 land_value_overlay = NodePath("../Ground")
 save_game = NodePath("../SaveGame")
 traffic = NodePath("../Traffic")
 happiness_view = NodePath("../HappinessView")
+bank = NodePath("../Bank")
