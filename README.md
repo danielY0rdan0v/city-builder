@@ -6,11 +6,11 @@ The full design is in [`docs/city-builder-prototype.md`](docs/city-builder-proto
 
 ## Play it (Windows)
 
-**[Download City Builder for Windows, with water and sewage](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-water-sewage-windows.zip)** (newest version, phase 14, about 40 MB zip)
+**[Download City Builder for Windows, with traffic improvements](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-traffic-windows.zip)** (newest version, phase 15, about 40 MB zip)
 
-![The underground view: pipes in blue, homes coloured by water and sewage, dirty water in purple](docs/screenshots/water/under.png)
+![A roundabout: cars go round anticlockwise, the arrows show the way](docs/screenshots/traffic/ring.png)
 
-Older versions: [phase 13, electricity](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-electricity-windows.zip), [phase 12, generated world and land plots](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-generated-world-windows.zip), [phase 11, 2×2 apartment blocks](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-multi-cell-windows.zip), [phase 10, endless mode and the bank](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-endless-bank-windows.zip), [phase 9, per-home happiness](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-happiness-windows.zip), [phase 8, build menu](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-build-menu-windows.zip), [phase 7, Kenney look with the old toolbar](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-kenney-windows.zip), [simple block models](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-windows.zip)
+Older versions: [phase 14, water and sewage](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-water-sewage-windows.zip), [phase 13, electricity](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-electricity-windows.zip), [phase 12, generated world and land plots](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-generated-world-windows.zip), [phase 11, 2×2 apartment blocks](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-multi-cell-windows.zip), [phase 10, endless mode and the bank](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-endless-bank-windows.zip), [phase 9, per-home happiness](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-happiness-windows.zip), [phase 8, build menu](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-build-menu-windows.zip), [phase 7, Kenney look with the old toolbar](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-kenney-windows.zip), [simple block models](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-windows.zip)
 
 1. Download the zip and unzip it.
 2. Double-click **CityBuilder.exe**. You don't need to install anything.
@@ -54,6 +54,9 @@ Controls: WASD to move, mouse wheel to zoom, Q/E to turn, B for the build menu, 
 | Land view | K (or the Land button). Click a plot to see its price and buy it |
 | Power view | P (or the Power button). It also shows while a power tool is picked |
 | Underground view | U (or the Pipes button): pipes and water status. It also shows while a water tool is picked; Bulldoze then removes pipes |
+| One way roads | Direction card (Roads tab): drag along a road to make it one way in the drag direction, drag the same way again for two way; click a cell to cycle |
+| Traffic lights / Roundabout | Cards in the Roads tab: click a crossroads for lights (click again to remove), click the middle of a 3×3 area for a roundabout |
+| Bridges | Drag a road or avenue over a river or the sea |
 
 ## How to play
 
@@ -101,7 +104,12 @@ if you can't (or won't) borrow back above $0, the bank takes your city.
 
 - [x] **Phase 14: Water and sewage** (branch `phase-14-water-sewage`, brief in [`docs/briefs/water-and-sewage.md`](docs/briefs/water-and-sewage.md)). The Utilities tab adds the **Water pump** (2×2, $2,000, 80 water), the **Sewage outlet** (1×1, $800, takes 80 sewage) and the **Treatment plant** (3×3, $15,000, takes 400, unlocks at City). All three must touch the river or the sea and need power. **Water pipes** ($5 a cell) are laid in the underground view (U) and can run under roads and buildings; buildings within 2 cells of a pipe join its network. Each building uses as much water as power and makes as much sewage. After a 12-month grace, homes without water lose 25 happiness and get nobody new, without sewage they lose 15; workplaces without water give no jobs and without sewage half. Outlets pollute the river for 40 cells downstream (a treatment plant a tenth as much); a pump in water polluted above 20 gives its whole network dirty water (−30). The top bar shows water and sewage, dry buildings get a flashing drop, and U colours buildings by water. Saves are now version 7.
 
-Each phase branch includes all the phases before it, so `phase-14-water-sewage` is the newest full game.
+- [x] **Phase 15: Traffic improvements** (branch `phase-15-traffic`, brief in [`docs/briefs/traffic-improvements.md`](docs/briefs/traffic-improvements.md)). Cars no longer drive through each other: each keeps 6 m to the car in front in its lane, speeds up at 3 m/s² and brakes at 6 m/s², and only as many cars spawn as fit on half the road space. Crossroads (3 or 4 road neighbours) now carry 60% of a road's commuters with no control, 85% with **Traffic lights** ($300, 15 s green each way, 2 s amber, refund $150) and 100% on a **Roundabout** ($400, 3×3 with a fountain island, anticlockwise, cars on the ring go first). The free **Direction** tool makes one way roads with arrows: they carry 1.5 times as much, and the monthly search and the cars never go against them. Roads and avenues can cross water as **bridges** for $30 more per water cell. Without lights, cars wait for an empty crossroads and give way to the car on their right (after 3 s they go anyway, so it never locks up). Saves are now version 8; older saves load with every road two way.
+
+![One way roads with arrows](docs/screenshots/traffic/one-way.png)
+![Traffic lights: green north-south, red east-west](docs/screenshots/traffic/lights.png)
+
+Each phase branch includes all the phases before it, so `phase-15-traffic` is the newest full game.
 
 ## Credits
 
@@ -131,7 +139,7 @@ Each phase branch includes all the phases before it, so `phase-14-water-sewage` 
 | `scripts/building_models.gd` | The simple models, built from basic shapes |
 | `scripts/city_renderer.gd` | Draws all buildings with MultiMeshes |
 | `scripts/save_game.gd` | Saving and loading |
-| `scripts/traffic.gd` | Cars and the traffic view |
+| `scripts/traffic.gd` | Cars (gaps, lights, giving way), traffic light lamps and the traffic view |
 | `scripts/builder.gd` | Mouse to grid, ghost preview, placing and bulldozing |
 | `scripts/simulation.gd` | Money, population, demand and the monthly simulation |
 | `scripts/hud.gd` | The interface |

@@ -5,6 +5,8 @@ extends Node3D
 
 signal building_placed(building: Building)
 signal building_removed(building: Building)
+## Sent when one way roads, traffic lights or roundabouts change.
+signal road_rules_changed()
 
 const NEIGHBORS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 ## North, east, south, west: the order of the bits in a road mask.
@@ -20,6 +22,18 @@ const ROAD_SIDES: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0
 @export var world: WorldMap
 ## Which plots the city owns. Nothing is built outside them.
 @export var plots: LandPlots
+
+@export_group("Traffic")
+## Share of a road's flow a crossroads (3 or 4 road neighbours) carries with no control.
+@export_range(0.1, 1.0, 0.05) var junction_flow: float = 0.6
+## The same with traffic lights.
+@export_range(0.1, 1.0, 0.05) var lights_flow: float = 0.85
+## The same on a roundabout.
+@export_range(0.1, 1.0, 0.05) var roundabout_flow: float = 1.0
+## One way roads carry this many times more.
+@export_range(1.0, 3.0, 0.1) var one_way_flow: float = 1.5
+## Extra dollars for every road cell built over water (a bridge).
+@export var bridge_cost: int = 30
 
 @export_group("Terrain costs")
 ## Building on a hill cell costs this many times the normal price.
@@ -43,6 +57,29 @@ var road_capacity := PackedInt32Array()
 ## For road cells: which sides are linked to the next road (bits 1 N, 2 E, 4 S, 8 W).
 ## Roads only link at the same height, or through a ramp. The traffic search reads this.
 var road_links := PackedByteArray()
+## 0 = two way. 1-4 = one way towards north, east, south or west.
+var road_dir := PackedByteArray()
+## 0 = nothing, CONTROL_LIGHTS = traffic lights, CONTROL_RING = part of a roundabout.
+var road_control := PackedByteArray()
+## Sides a car may leave a road cell by (bits like road_links), after one way
+## roads and roundabouts. The monthly traffic search and the cars read this.
+var road_out := PackedByteArray()
+## Commuters per month the cell really carries: capacity x crossroads factor x one way factor.
+var road_flow := PackedFloat32Array()
+## Bridges: 0 = not a bridge, else the deck height in steps + 1.
+var bridge_deck := PackedByteArray()
+## Roundabouts: ring cell index -> centre cell index (and centre -> centre).
+var _ring_of: Dictionary[int, int] = {}
+
+const CONTROL_LIGHTS: int = 1
+const CONTROL_RING: int = 2
+## Ring direction (0 N, 1 E, 2 S, 3 W) for each of the 8 cells around a
+## roundabout's centre: anticlockwise seen from above (north up).
+const RING_DIRS: Dictionary = {
+	Vector2i(-1, -1): 2, Vector2i(0, -1): 3, Vector2i(1, -1): 3,
+	Vector2i(-1, 0): 2, Vector2i(1, 0): 0,
+	Vector2i(-1, 1): 1, Vector2i(0, 1): 1, Vector2i(1, 1): 0,
+}
 
 
 func _init() -> void:
@@ -54,6 +91,11 @@ func _init() -> void:
 func _ready() -> void:
 	road_capacity.resize(grid_size * grid_size)
 	road_links.resize(grid_size * grid_size)
+	road_dir.resize(grid_size * grid_size)
+	road_control.resize(grid_size * grid_size)
+	road_out.resize(grid_size * grid_size)
+	road_flow.resize(grid_size * grid_size)
+	bridge_deck.resize(grid_size * grid_size)
 	if world != null and world.world_size != grid_size:
 		push_error("CityGrid.grid_size (%d) and WorldMap.world_size (%d) differ." % [grid_size, world.world_size])
 
@@ -89,13 +131,20 @@ func get_building(cell: Vector2i) -> Building:
 
 ## Centre of a cell, on top of its terrain step.
 func cell_to_world(cell: Vector2i) -> Vector3:
-	var y: float = world.top_at(cell) if world != null else 0.0
+	var y: float = height_at(cell) * world.step_height if world != null else 0.0
 	return Vector3((cell.x + 0.5) * cell_size, y, (cell.y + 0.5) * cell_size)
 
 
 ## Height (in steps) of a cell's terrain.
+## A bridge cell counts at its deck height.
 func height_at(cell: Vector2i) -> int:
-	return world.height_at(cell) if world != null else 0
+	if world == null:
+		return 0
+	if is_in_bounds(cell):
+		var deck: int = bridge_deck[cell.y * grid_size + cell.x]
+		if deck > 0:
+			return deck - 1
+	return world.height_at(cell)
 
 
 ## Where a car drives over a cell: half a step higher in the middle of a ramp.
@@ -225,6 +274,10 @@ func place(type: BuildingType, cell: Vector2i, play_pop: bool = true, rotation: 
 		facing = 0.0  # Kenney road pieces turn themselves (see KenneyModels).
 	elif type.is_multi_cell():
 		facing = facing_for_rotation(building.rotation_steps)
+	if type.kind == BuildingType.Kind.ROAD and world != null and world.is_water(cell):
+		if bridge_deck[cell_index(cell)] == 0:  # A loaded save may have set it already.
+			bridge_deck[cell_index(cell)] = _deck_height_for(cell) + 1
+		building.is_bridge = true
 	building.setup(type, cell, renderer, facing)
 	building.position = area_to_world(cell, size)
 	for covered: Vector2i in building.cells():
@@ -262,9 +315,17 @@ func remove(cell: Vector2i) -> void:
 	_all.erase(building)
 	_by_kind[building.type.kind].erase(building)
 	total_upkeep -= building.type.upkeep
+	if _ring_of.has(cell_index(building.cell)):
+		clear_roundabout(building.cell)
 	if building.is_road():
-		road_capacity[cell_index(building.cell)] = 0
-		road_links[cell_index(building.cell)] = 0
+		var index: int = cell_index(building.cell)
+		road_capacity[index] = 0
+		road_links[index] = 0
+		road_dir[index] = 0
+		road_control[index] = 0
+		road_out[index] = 0
+		road_flow[index] = 0.0
+		bridge_deck[index] = 0
 	building.hide_from_world()
 	if building.is_road():
 		_refresh_neighbors(building.cell)
@@ -284,6 +345,12 @@ func clear() -> void:
 	total_upkeep = 0
 	road_capacity.fill(0)
 	road_links.fill(0)
+	road_dir.fill(0)
+	road_control.fill(0)
+	road_out.fill(0)
+	road_flow.fill(0.0)
+	bridge_deck.fill(0)
+	_ring_of.clear()
 
 
 ## Angle that turns a model's front towards a neighbouring road (or a random side).
@@ -363,6 +430,7 @@ func _set_links(road: Building) -> void:
 	var mask: int = road_mask_at(road.cell)
 	road_links[cell_index(road.cell)] = mask
 	road.set_road_shape(mask, road.ramp_dir)
+	_update_rules(cell_index(road.cell))
 
 
 ## After a road is added or removed, re-check the roads and buildings around it.
@@ -394,3 +462,348 @@ func _is_connected(building: Building) -> bool:
 		if index >= 0 and road_capacity[index] > 0:
 			return true
 	return false
+
+
+# --- Traffic rules -----------------------------------------------------------
+
+## Offsets in cell indices for north, east, south, west.
+func _side_step(d: int) -> int:
+	match d:
+		0:
+			return -grid_size
+		1:
+			return 1
+		2:
+			return grid_size
+	return -1
+
+
+## True for a road cell with 3 or 4 linked road neighbours.
+func is_junction(index: int) -> bool:
+	var links: int = road_links[index]
+	return (links & 1) + ((links >> 1) & 1) + ((links >> 2) & 1) + ((links >> 3) & 1) >= 3
+
+
+## The crossroads factor for a cell: 1 for plain road, less at a crossroads
+## unless it has lights or is on a roundabout.
+func junction_factor(index: int) -> float:
+	if road_control[index] == CONTROL_RING:
+		return roundabout_flow
+	if not is_junction(index):
+		return 1.0
+	return lights_flow if road_control[index] == CONTROL_LIGHTS else junction_flow
+
+
+## True if a car may drive from cell index `from` out of side d (0 N, 1 E, 2 S, 3 W).
+func can_move(from: int, d: int) -> bool:
+	return road_out[from] & (1 << d) != 0
+
+
+## Works out road_out and road_flow for one road cell.
+func _update_rules(index: int) -> void:
+	if road_capacity[index] == 0:
+		road_out[index] = 0
+		road_flow[index] = 0.0
+		return
+	var links: int = road_links[index]
+	var my_dir: int = road_dir[index] - 1
+	var on_ring: bool = road_control[index] == CONTROL_RING
+	var out: int = 0
+	for d: int in 4:
+		if links & (1 << d) == 0:
+			continue
+		var other: int = index + _side_step(d)
+		var other_ring: bool = road_control[other] == CONTROL_RING
+		if on_ring:
+			# Round the ring the right way, or leave the roundabout.
+			if d != my_dir and other_ring:
+				continue
+		elif my_dir >= 0 and d != my_dir:
+			continue
+		# Never into a one way road against its arrows.
+		var other_dir: int = road_dir[other] - 1
+		if other_dir >= 0 and not other_ring and d == (other_dir + 2) % 4:
+			continue
+		out |= 1 << d
+	road_out[index] = out
+	var factor: float = junction_factor(index)
+	if my_dir >= 0 and not on_ring:
+		factor *= one_way_flow
+	road_flow[index] = road_capacity[index] * factor
+
+
+## Updates the rules of a cell and its 4 neighbours, and the road's look.
+func _update_rules_around(cell: Vector2i) -> void:
+	for offset: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var c: Vector2i = cell + offset
+		if not is_in_bounds(c):
+			continue
+		_update_rules(cell_index(c))
+		_update_road_look(c)
+
+
+## Gives a road building its arrows, light poles and ring flag.
+func _update_road_look(cell: Vector2i) -> void:
+	var road: Building = get_building(cell)
+	if road == null or not road.is_road():
+		return
+	var index: int = cell_index(cell)
+	road.set_traffic_look(road_dir[index] - 1, road_control[index] == CONTROL_LIGHTS and is_junction(index),
+		road_control[index] == CONTROL_RING)
+
+
+## Height of a new bridge deck: the highest land road can meet next to it,
+## or the deck of a bridge next to it, or 1.
+func _deck_height_for(cell: Vector2i) -> int:
+	var best: int = -1
+	for offset: Vector2i in NEIGHBORS:
+		var c: Vector2i = cell + offset
+		if not is_in_bounds(c):
+			continue
+		var deck: int = bridge_deck[cell_index(c)]
+		if deck > 0:
+			best = maxi(best, deck - 1)
+		elif world != null and not world.is_water(c):
+			best = maxi(best, world.height_at(c))
+	return best if best >= 0 else 1
+
+
+## Why a road can't go on this cell, or "". Unlike buildings, roads may cross water.
+func road_problem(cell: Vector2i) -> String:
+	if world == null or not world.is_water(cell):
+		return area_problem(cell, Vector2i.ONE)
+	if not is_in_bounds(cell):
+		return "Off the map"
+	if plots != null and not plots.owns_cell(cell):
+		return "Buy this land first (K)"
+	if not is_free(cell):
+		return "Taken"
+	return ""
+
+
+## Price of one road cell, with the bridge extra over water.
+func road_cost(type: BuildingType, cell: Vector2i) -> int:
+	if world != null and world.is_water(cell):
+		return type.cost + bridge_cost
+	return build_cost(type, cell, Vector2i.ONE)
+
+
+## Sets a road one way (d = 0 N, 1 E, 2 S, 3 W) or two way (d = -1).
+## Returns false if the cell is no road or is part of a roundabout.
+func set_direction(cell: Vector2i, d: int) -> bool:
+	var road: Building = get_building(cell)
+	if road == null or not road.is_road():
+		return false
+	var index: int = cell_index(cell)
+	if road_control[index] == CONTROL_RING:
+		return false
+	road_dir[index] = d + 1 if d >= 0 else 0
+	_update_rules_around(cell)
+	road_rules_changed.emit()
+	return true
+
+
+func direction_at(cell: Vector2i) -> int:
+	return road_dir[cell_index(cell)] - 1 if is_in_bounds(cell) else -1
+
+
+## Puts traffic lights on a road cell, or takes them away.
+func set_lights(cell: Vector2i, on: bool) -> bool:
+	var road: Building = get_building(cell)
+	if road == null or not road.is_road():
+		return false
+	var index: int = cell_index(cell)
+	if road_control[index] == CONTROL_RING:
+		return false
+	road_control[index] = CONTROL_LIGHTS if on else 0
+	_update_rules_around(cell)
+	road_rules_changed.emit()
+	return true
+
+
+func has_lights(cell: Vector2i) -> bool:
+	return is_in_bounds(cell) and road_control[cell_index(cell)] == CONTROL_LIGHTS
+
+
+## Every road cell with traffic lights that is a crossroads now.
+func light_cells() -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	for road: Building in buildings_of_kind(BuildingType.Kind.ROAD):
+		var index: int = cell_index(road.cell)
+		if road_control[index] == CONTROL_LIGHTS and is_junction(index):
+			result.append(road.cell)
+	return result
+
+
+## Why a roundabout can't be centred here, or "".
+func roundabout_problem(centre: Vector2i) -> String:
+	var anchor: Vector2i = centre - Vector2i.ONE
+	if not is_in_bounds(anchor) or not is_in_bounds(centre + Vector2i.ONE):
+		return "Off the map"
+	var h: int = height_at(centre)
+	for dy: int in 3:
+		for dx: int in 3:
+			var cell: Vector2i = anchor + Vector2i(dx, dy)
+			if plots != null and not plots.owns_cell(cell):
+				return "Buy this land first (K)"
+			if world != null and not world.is_buildable(cell):
+				return "Can't build here"
+			if height_at(cell) != h:
+				return "Not flat"
+			var there: Building = get_building(cell)
+			if there != null and (not there.is_road() or bridge_deck[cell_index(cell)] > 0):
+				return "Taken"
+			if _ring_of.has(cell_index(cell)):
+				return "Roundabout already here"
+	return ""
+
+
+## Builds a roundabout: road on the 8 cells around the centre (keeping roads that
+## are there), all one way anticlockwise, and an island in the middle.
+func make_roundabout(centre: Vector2i, road_type: BuildingType, island_type: BuildingType) -> Building:
+	if get_building(centre) != null:
+		remove(centre)
+	var centre_index: int = cell_index(centre)
+	for offset: Vector2i in RING_DIRS:
+		var cell: Vector2i = centre + offset
+		if get_building(cell) == null:
+			place(road_type, cell, true)
+		var index: int = cell_index(cell)
+		road_dir[index] = int(RING_DIRS[offset]) + 1
+		road_control[index] = CONTROL_RING
+		_ring_of[index] = centre_index
+	_ring_of[centre_index] = centre_index
+	var island: Building = place(island_type, centre, true)
+	for dy: int in range(-2, 3):
+		for dx: int in range(-2, 3):
+			var c: Vector2i = centre + Vector2i(dx, dy)
+			if is_in_bounds(c):
+				_update_rules(cell_index(c))
+				_update_road_look(c)
+	road_rules_changed.emit()
+	return island
+
+
+## Turns a roundabout back into plain two way roads and removes its island.
+## `cell` is any of its 9 cells.
+func clear_roundabout(cell: Vector2i) -> void:
+	var index: int = cell_index(cell)
+	if not _ring_of.has(index):
+		return
+	var centre: Vector2i = index_to_cell(_ring_of[index])
+	for dy: int in range(-1, 2):
+		for dx: int in range(-1, 2):
+			var c: Vector2i = centre + Vector2i(dx, dy)
+			var i: int = cell_index(c)
+			_ring_of.erase(i)
+			if road_control[i] == CONTROL_RING:
+				road_control[i] = 0
+				road_dir[i] = 0
+	var island: Building = get_building(centre)
+	if island != null and island.type.kind == BuildingType.Kind.ISLAND:
+		remove(centre)
+	for dy: int in range(-2, 3):
+		for dx: int in range(-2, 3):
+			var c: Vector2i = centre + Vector2i(dx, dy)
+			if is_in_bounds(c):
+				_update_rules(cell_index(c))
+				_update_road_look(c)
+	road_rules_changed.emit()
+
+
+## Centre cells of every roundabout.
+func roundabout_centres() -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	for index: int in _ring_of:
+		if _ring_of[index] == index:
+			result.append(index_to_cell(index))
+	return result
+
+
+## The centre of the roundabout this cell belongs to, or (-1, -1).
+func roundabout_centre_of(cell: Vector2i) -> Vector2i:
+	if not is_in_bounds(cell):
+		return Vector2i(-1, -1)
+	var index: int = cell_index(cell)
+	return index_to_cell(_ring_of[index]) if _ring_of.has(index) else Vector2i(-1, -1)
+
+
+func is_ring(index: int) -> bool:
+	return road_control[index] == CONTROL_RING
+
+
+## The ring cell whose cars drive into this ring cell, or -1.
+func ring_before(index: int) -> int:
+	if road_control[index] != CONTROL_RING:
+		return -1
+	for d: int in 4:
+		var other: int = index + _side_step(d)
+		if other < 0 or other >= road_control.size() or road_control[other] != CONTROL_RING:
+			continue
+		if road_dir[other] - 1 == (d + 2) % 4 and _ring_of.get(other, -2) == _ring_of.get(index, -3):
+			return other
+	return -1
+
+
+## Save data for one way roads, lights and roundabouts.
+func get_traffic_save_data() -> Dictionary:
+	var dirs: Array = []
+	var lights: Array = []
+	for road: Building in buildings_of_kind(BuildingType.Kind.ROAD):
+		var index: int = cell_index(road.cell)
+		if road_control[index] == CONTROL_RING:
+			continue
+		if road_dir[index] > 0:
+			dirs.append([road.cell.x, road.cell.y, road_dir[index] - 1])
+		if road_control[index] == CONTROL_LIGHTS:
+			lights.append([road.cell.x, road.cell.y])
+	var rings: Array = []
+	for centre: Vector2i in roundabout_centres():
+		rings.append([centre.x, centre.y])
+	var bridges: Array = []
+	for road: Building in buildings_of_kind(BuildingType.Kind.ROAD):
+		if road.is_bridge:
+			bridges.append([road.cell.x, road.cell.y, bridge_deck[cell_index(road.cell)] - 1])
+	return {"dir": dirs, "lights": lights, "rings": rings, "bridges": bridges}
+
+
+## Call before the roads are placed when loading, so bridges keep their deck height.
+func preset_bridges(data: Dictionary, offset: Vector2i = Vector2i.ZERO) -> void:
+	for entry: Variant in data.get("bridges", []):
+		var cell := Vector2i(int(entry[0]), int(entry[1])) + offset
+		if is_in_bounds(cell):
+			bridge_deck[cell_index(cell)] = clampi(int(entry[2]), 0, 250) + 1
+
+
+## Puts saved directions, lights and roundabouts back. The island buildings
+## and ring roads are already placed by the normal building list.
+func load_traffic_save_data(data: Dictionary, offset: Vector2i = Vector2i.ZERO) -> void:
+	for entry: Variant in data.get("rings", []):
+		var centre := Vector2i(int(entry[0]), int(entry[1])) + offset
+		if not is_in_bounds(centre):
+			continue
+		var centre_index: int = cell_index(centre)
+		for ring_offset: Vector2i in RING_DIRS:
+			var cell: Vector2i = centre + ring_offset
+			var road: Building = get_building(cell)
+			if road == null or not road.is_road():
+				continue
+			var index: int = cell_index(cell)
+			road_dir[index] = int(RING_DIRS[ring_offset]) + 1
+			road_control[index] = CONTROL_RING
+			_ring_of[index] = centre_index
+		_ring_of[centre_index] = centre_index
+	for entry: Variant in data.get("dir", []):
+		var cell := Vector2i(int(entry[0]), int(entry[1])) + offset
+		var road: Building = get_building(cell)
+		if road != null and road.is_road() and road_control[cell_index(cell)] != CONTROL_RING:
+			road_dir[cell_index(cell)] = clampi(int(entry[2]), 0, 3) + 1
+	for entry: Variant in data.get("lights", []):
+		var cell := Vector2i(int(entry[0]), int(entry[1])) + offset
+		var road: Building = get_building(cell)
+		if road != null and road.is_road() and road_control[cell_index(cell)] != CONTROL_RING:
+			road_control[cell_index(cell)] = CONTROL_LIGHTS
+	for road: Building in buildings_of_kind(BuildingType.Kind.ROAD):
+		_update_rules(cell_index(road.cell))
+		_update_road_look(road.cell)
+	road_rules_changed.emit()

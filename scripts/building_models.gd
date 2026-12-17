@@ -62,6 +62,24 @@ static func parts_for(type: BuildingType, level: int, seed_value: int, road_mask
 				p.append(box(Vector3(0.5, 0.18, 4.0), Color(0.35, 0.6, 0.3), 0.0, 0.0, 0.0))
 				p.append(box(Vector3(0.08, 0.13, 4.0), WHITE, 1.0, 0.0, 0.0))
 				p.append(box(Vector3(0.08, 0.13, 4.0), WHITE, -1.0, 0.0, 0.0))
+			p.append_array(road_extras(road_mask, 0.14))
+		BuildingType.Kind.TRAFFIC:
+			# Only drawn on build menu cards.
+			p.append(box(Vector3(4.0, 0.12, 4.0), Color(0.42, 0.42, 0.45)))
+			if type.id == &"traffic_lights":
+				p.append_array(_light_poles())
+				for i: int in 3:
+					p.append(sphere(0.5, [Color(0.9, 0.2, 0.15), Color(0.95, 0.75, 0.2), Color(0.2, 0.85, 0.3)][i],
+						0.0, 3.4 - i * 0.6, 0.3))
+				p.append(box(Vector3(0.8, 2.0, 0.4), Color(0.15, 0.15, 0.17), 0.0, 1.9, 0.0))
+			else:
+				p.append_array(_arrow(0, 0.14, Vector3.ZERO, 2.0))
+		BuildingType.Kind.ISLAND:
+			p.append(cylinder(3.6, 0.3, Color(0.75, 0.74, 0.7), 0.0, 0.0, 0.0))
+			p.append(cylinder(3.0, 0.35, Color(0.35, 0.6, 0.3), 0.0, 0.0, 0.0))
+			p.append(cylinder(1.4, 0.6, Color(0.8, 0.8, 0.78), 0.0, 0.0, 0.0))
+			p.append(cylinder(1.1, 0.62, Color(0.35, 0.6, 0.9), 0.0, 0.0, 0.0))
+			p.append(cylinder(0.25, 1.4, Color(0.8, 0.8, 0.78), 0.0, 0.0, 0.0))
 		BuildingType.Kind.HOME:
 			match level:
 				1:
@@ -221,6 +239,64 @@ static func _power_parts(type: BuildingType) -> Array[Dictionary]:
 			p.append(cylinder(1.2, 0.8, Color(0.75, 0.2, 0.18), x, 11.4, -3.6))
 		p.append(cylinder(4.4, 7.0, Color(0.82, 0.82, 0.8), 2.6, 0.2, 2.6))
 		p.append(cylinder(3.4, 0.3, Color(0.3, 0.3, 0.32), 2.6, 7.2, 2.6))
+	return p
+
+
+## Arrows, light poles and bridge pillars for a road, from its model code
+## (see Building._shape_code). `top` is the height of the road surface.
+static func road_extras(code: int, top: float) -> Array[Dictionary]:
+	var p: Array[Dictionary] = []
+	var ramp: int = ((code >> 4) & 7) - 1
+	var one_way: int = ((code >> 7) & 7) - 1
+	var lights: bool = code & (1 << 10) != 0
+	var bridge: bool = code & (1 << 11) != 0
+	var ring: bool = code & (1 << 12) != 0
+	if one_way >= 0 and ramp < 0:
+		var color: Color = Color(1.0, 0.95, 0.6) if ring else WHITE
+		# Two arrows, one in each lane: both lanes go the same way.
+		var across := Vector3(-_dir_vector(one_way).z, 0.0, _dir_vector(one_way).x)
+		for side: float in [-0.9, 0.9]:
+			p.append_array(_arrow(one_way, top, across * side, 1.0, color))
+	if lights:
+		p.append_array(_light_poles())
+	if bridge:
+		p.append(box(Vector3(4.0, 0.35, 4.0), Color(0.62, 0.6, 0.56), 0.0, -0.33))
+		for x: float in [-1.3, 1.3]:
+			p.append(cylinder(0.5, 3.0, Color(0.55, 0.53, 0.5), x, -3.3, 0.0))
+	return p
+
+
+## North (-z), east (+x), south (+z), west (-x) as a flat vector.
+static func _dir_vector(d: int) -> Vector3:
+	return [Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(-1, 0, 0)][d]
+
+
+## A flat arrow lying on the road, pointing towards side d (0 N, 1 E, 2 S, 3 W).
+static func _arrow(d: int, top: float, centre: Vector3, length: float = 1.0, color: Color = WHITE) -> Array[Dictionary]:
+	var p: Array[Dictionary] = []
+	var forward: Vector3 = _dir_vector(d)
+	var angle: float = -PI * 0.5 * d
+	var shaft: Dictionary = part(Shape.BOX, Vector3(0.32, 0.04, 1.3) * length,
+		centre + forward * (-0.35 * length) + Vector3(0.0, top, 0.0), color)
+	shaft["angle"] = angle
+	shaft["tilt"] = 0.0
+	p.append(shaft)
+	# A prism's point is its +y; tipped forward it points north, then turned.
+	var head: Dictionary = part(Shape.ROOF, Vector3(0.95, 0.8, 0.04) * length,
+		centre + forward * (0.65 * length) + Vector3(0.0, top, 0.0), color)
+	head["angle"] = angle
+	head["tilt"] = -PI * 0.5
+	p.append(head)
+	return p
+
+
+## Four thin poles with dark lamp boxes on the corners of a crossroads.
+## The lit lamps on top are drawn by Traffic so they can change colour.
+static func _light_poles() -> Array[Dictionary]:
+	var p: Array[Dictionary] = []
+	for corner: Vector2 in [Vector2(-1.75, -1.75), Vector2(1.75, -1.75), Vector2(1.75, 1.75), Vector2(-1.75, 1.75)]:
+		p.append(cylinder(0.14, 2.5, Color(0.25, 0.25, 0.27), corner.x, 0.0, corner.y))
+		p.append(box(Vector3(0.36, 0.5, 0.36), Color(0.12, 0.12, 0.13), corner.x, 2.4, corner.y))
 	return p
 
 

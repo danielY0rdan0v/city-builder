@@ -4,7 +4,10 @@ extends Resource
 ## .tres file in res://data/, so you can change costs, sizes and colours in the
 ## Inspector without touching code.
 
-enum Kind { ROAD, HOME, FACTORY, OFFICE, PARK, SCHOOL, UNIVERSITY, CITY_HALL, POLICE, FIRE, POWER, WATER, PIPE }
+## TRAFFIC = road tools that only change roads (Direction, Traffic lights).
+## ISLAND = the middle of a roundabout.
+enum Kind { ROAD, HOME, FACTORY, OFFICE, PARK, SCHOOL, UNIVERSITY, CITY_HALL, POLICE, FIRE, POWER, WATER, PIPE,
+	TRAFFIC, ISLAND }
 ## Which tab of the build menu it appears in.
 enum Category { ROADS, HOMES, WORK, SERVICES, UTILITIES }
 
@@ -87,7 +90,8 @@ func get_power_use(level: int) -> int:
 
 ## True for things that are part of a power network (everything but roads and parks).
 func carries_power() -> bool:
-	return kind != Kind.ROAD and kind != Kind.PARK and kind != Kind.PIPE
+	return kind != Kind.ROAD and kind != Kind.PARK and kind != Kind.PIPE and kind != Kind.TRAFFIC \
+		and kind != Kind.ISLAND
 
 
 ## Cells covered after `rotation` quarter turns (0-3). Odd turns swap x and z.

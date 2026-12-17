@@ -621,10 +621,18 @@ func from_save_data(data: Dictionary) -> void:
 # --- Traffic ----------------------------------------------------------------
 
 ## How busy a road cell is: 0 = empty, 1 = full, above 1 = jammed.
+## Uses the road's real flow, so crossroads without lights fill up sooner.
 func congestion_at(index: int) -> float:
 	if traffic_load.is_empty() or grid.road_capacity[index] == 0:
 		return 0.0
-	return traffic_load[index] / grid.road_capacity[index]
+	return traffic_load[index] / maxf(1.0, grid.road_flow[index])
+
+
+## Works traffic out again right now (after one way roads or a roundabout
+## changed), so cars use the new routes before the month ends.
+func refresh_traffic() -> void:
+	_compute_traffic(grid.buildings_of_kind(BuildingType.Kind.HOME),
+		grid.buildings_of_kind(BuildingType.Kind.FACTORY), grid.buildings_of_kind(BuildingType.Kind.OFFICE))
 
 
 ## 1. A search ("breadth-first search") spreads out along the roads from every
@@ -638,7 +646,8 @@ func _compute_traffic(homes: Array[Building], factories: Array[Building], office
 	var size: int = grid.grid_size
 	var cell_count: int = size * size
 	var capacity: PackedInt32Array = grid.road_capacity
-	var links: PackedByteArray = grid.road_links
+	var out: PackedByteArray = grid.road_out
+	var flow: PackedFloat32Array = grid.road_flow
 	var dist := PackedInt32Array()
 	dist.resize(cell_count)
 	dist.fill(-1)
@@ -665,22 +674,22 @@ func _compute_traffic(homes: Array[Building], factories: Array[Building], office
 		head += 1
 		var x: int = current % size
 		var d: int = dist[current] + 1
-		# Right, left, down, up, without wrapping around the map edges.
-		# Only along linked sides: roads at another height (a cliff) don't join.
-		var link: int = links[current]
-		if link & 2 and x < size - 1 and capacity[current + 1] > 0 and dist[current + 1] == -1:
+		# The search runs backwards from the jobs: a neighbour joins if a car
+		# may drive from it into this cell (road_out has one way roads and
+		# roundabouts in it). Bits: 1 N, 2 E, 4 S, 8 W.
+		if x < size - 1 and out[current + 1] & 8 and dist[current + 1] == -1:
 			dist[current + 1] = d
 			next_cell[current + 1] = current
 			order.append(current + 1)
-		if link & 8 and x > 0 and capacity[current - 1] > 0 and dist[current - 1] == -1:
+		if x > 0 and out[current - 1] & 2 and dist[current - 1] == -1:
 			dist[current - 1] = d
 			next_cell[current - 1] = current
 			order.append(current - 1)
-		if link & 4 and current + size < cell_count and capacity[current + size] > 0 and dist[current + size] == -1:
+		if current + size < cell_count and out[current + size] & 1 and dist[current + size] == -1:
 			dist[current + size] = d
 			next_cell[current + size] = current
 			order.append(current + size)
-		if link & 1 and current - size >= 0 and capacity[current - size] > 0 and dist[current - size] == -1:
+		if current - size >= 0 and out[current - size] & 4 and dist[current - size] == -1:
 			dist[current - size] = d
 			next_cell[current - size] = current
 			order.append(current - size)
@@ -716,7 +725,7 @@ func _compute_traffic(homes: Array[Building], factories: Array[Building], office
 	var worst := PackedFloat32Array()
 	worst.resize(cell_count)
 	for index: int in order:
-		var here: float = passing[index] / capacity[index]
+		var here: float = passing[index] / maxf(1.0, flow[index])
 		var after: int = next_cell[index]
 		worst[index] = maxf(here, worst[after]) if after >= 0 else here
 

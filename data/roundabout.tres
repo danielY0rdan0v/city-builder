@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="BuildingType" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/building_type.gd" id="1_type"]
+
+[resource]
+script = ExtResource("1_type")
+id = &"roundabout"
+display_name = "Roundabout"
+kind = 14
+cost = 400
+color = Color(0.55, 0.75, 0.5, 1)
+upkeep = 0
+needs_road = false
+power_reach = 0
+category = 0
+description = "3x3. Full flow at the crossroads, anticlockwise."

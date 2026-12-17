@@ -17,7 +17,7 @@ const AUTOSAVE_TEMP_PATH: String = "user://autosave.tmp"
 ## load; newer versions are refused. 5 = the generated world (seed, cleared
 ## forest) and owned plots; older saves load as a flat world with the city
 ## moved into plot (1, 1).
-const FORMAT_VERSION: int = 7
+const FORMAT_VERSION: int = 8
 ## Old (64 x 64) cities are moved by this many cells into the middle of the big map.
 const OLD_CITY_OFFSET := Vector2i(64, 64)
 
@@ -126,6 +126,7 @@ func _collect() -> Dictionary:
 		data["plots"] = plots.get_save_data()
 	if water != null:
 		data["water"] = water.get_save_data()
+	data["traffic"] = grid.get_traffic_save_data()
 	return data
 
 
@@ -180,6 +181,11 @@ func load_game(path: String = SAVE_PATH) -> bool:
 			plots.load_save_data(plot_data)
 		else:
 			plots.reset_to(plots.plot_of(OLD_CITY_OFFSET))
+	# Saves before version 8 have no "traffic": every road is two way.
+	var traffic_data: Variant = data.get("traffic", {})
+	if not traffic_data is Dictionary:
+		traffic_data = {}
+	grid.preset_bridges(traffic_data, offset)
 	# Roads first, so every building can face its road and sees it is connected.
 	var entries: Array = data.buildings
 	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -201,6 +207,7 @@ func load_game(path: String = SAVE_PATH) -> bool:
 		if building.is_home():
 			# Version 1 saves have no happiness: those homes start at 50.
 			building.happiness = clampf(float(entry.get("happiness", 50.0)), 0.0, 100.0)
+	grid.load_traffic_save_data(traffic_data, offset)
 	if water != null:
 		# Saves before version 7 have no pipes.
 		var water_data: Variant = data.get("water", {})

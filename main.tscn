@@ -1,4 +1,4 @@
-[gd_scene load_steps=37 format=3]
+[gd_scene load_steps=40 format=3]
 
 [ext_resource type="Script" path="res://scripts/camera_rig.gd" id="1_rig"]
 [ext_resource type="Shader" path="res://shaders/ground_grid.gdshader" id="2_grid"]
@@ -45,6 +45,9 @@
 [ext_resource type="Resource" path="res://data/sewage_outlet.tres" id="43_outlet"]
 [ext_resource type="Resource" path="res://data/treatment_plant.tres" id="44_treatment"]
 [ext_resource type="Resource" path="res://data/water_pipe.tres" id="45_pipe"]
+[ext_resource type="Resource" path="res://data/direction.tres" id="46_dir"]
+[ext_resource type="Resource" path="res://data/traffic_lights.tres" id="47_lights"]
+[ext_resource type="Resource" path="res://data/roundabout.tres" id="48_ring"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
 sky_top_color = Color(0.36, 0.56, 0.82, 1)
@@ -182,6 +185,9 @@ water_pump_type = ExtResource("42_pump")
 sewage_outlet_type = ExtResource("43_outlet")
 treatment_plant_type = ExtResource("44_treatment")
 pipe_type = ExtResource("45_pipe")
+direction_type = ExtResource("46_dir")
+lights_type = ExtResource("47_lights")
+roundabout_type = ExtResource("48_ring")
 water = NodePath("../WaterSystem")
 
 [node name="Traffic" type="Node3D" parent="." node_paths=PackedStringArray("simulation", "grid")]

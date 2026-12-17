@@ -8,7 +8,8 @@ signal tool_changed(tool: Tool)
 signal cell_clicked(cell: Vector2i)
 
 enum Tool { NONE, ROAD, HOME, FACTORY, OFFICE, BULLDOZE, PARK, SCHOOL, UNIVERSITY, CITY_HALL, POLICE, FIRE, AVENUE, APARTMENT,
-	WINDMILL, COAL_PLANT, WIRE_TOWER, WATER_PUMP, SEWAGE_OUTLET, TREATMENT_PLANT, PIPE }
+	WINDMILL, COAL_PLANT, WIRE_TOWER, WATER_PUMP, SEWAGE_OUTLET, TREATMENT_PLANT, PIPE,
+	DIRECTION, LIGHTS, ROUNDABOUT }
 
 @export var grid: CityGrid
 @export var simulation: Simulation
@@ -42,6 +43,12 @@ enum Tool { NONE, ROAD, HOME, FACTORY, OFFICE, BULLDOZE, PARK, SCHOOL, UNIVERSIT
 @export var pipe_type: BuildingType
 ## Pipes and water rules. Optional.
 @export var water: WaterSystem
+## Card only: makes roads one way.
+@export var direction_type: BuildingType
+## Card only: price of traffic lights.
+@export var lights_type: BuildingType
+## The roundabout card, and its island building in the middle.
+@export var roundabout_type: BuildingType
 
 @export_group("Rules")
 ## Share of the cost you get back when you bulldoze something.
@@ -208,7 +215,7 @@ func _on_left_pressed() -> void:
 		cell_clicked.emit(_hover_cell)
 		return
 	if current_tool == Tool.ROAD or current_tool == Tool.AVENUE or current_tool == Tool.BULLDOZE \
-			or current_tool == Tool.PIPE:
+			or current_tool == Tool.PIPE or current_tool == Tool.DIRECTION:
 		# Roads (and bulldozing) can be dragged; the work happens on release.
 		_dragging = true
 		_drag_start = _hover_cell
@@ -287,10 +294,10 @@ func _evaluate(cells: Array[Vector2i]) -> Dictionary:
 		Tool.ROAD:
 			var road_cost: int = 0
 			for cell: Vector2i in cells:
-				var problem: String = grid.area_problem(cell, Vector2i.ONE)
+				var problem: String = grid.road_problem(cell)
 				if problem == "":
 					acting.append(cell)
-					road_cost += grid.build_cost(road_type, cell, Vector2i.ONE)
+					road_cost += grid.road_cost(road_type, cell)
 				elif result.reason == "" or result.reason == "Taken":
 					result.reason = problem
 			result.cost = road_cost
@@ -301,11 +308,11 @@ func _evaluate(cells: Array[Vector2i]) -> Dictionary:
 			var cost: int = 0
 			for cell: Vector2i in cells:
 				var existing: Building = grid.get_building(cell)
-				var problem: String = grid.area_problem(cell, Vector2i.ONE)
+				var problem: String = grid.road_problem(cell)
 				if problem == "":
 					acting.append(cell)
-					cost += grid.build_cost(avenue_type, cell, Vector2i.ONE)
-				elif existing != null and existing.type == road_type:
+					cost += grid.road_cost(avenue_type, cell)
+				elif existing != null and existing.type == road_type and not grid.is_ring(grid.cell_index(cell)):
 					acting.append(cell)
 					cost += avenue_type.cost - road_type.cost
 			result.cost = cost
@@ -340,6 +347,33 @@ func _evaluate(cells: Array[Vector2i]) -> Dictionary:
 			result.cost = acting.size() * pipe_type.cost
 			if not acting.is_empty():
 				result.reason = ""
+		Tool.DIRECTION:
+			for cell: Vector2i in cells:
+				var road: Building = grid.get_building(cell)
+				if road != null and road.is_road() and not grid.is_ring(grid.cell_index(cell)):
+					acting.append(cell)
+			if acting.is_empty():
+				result.reason = "Needs a road"
+		Tool.LIGHTS:
+			var cell: Vector2i = cells[0]
+			var road: Building = grid.get_building(cell)
+			if grid.has_lights(cell):
+				acting.append(cell)
+				result.cost = -floori(lights_type.cost * refund_share)
+			elif road == null or not road.is_road() or not grid.is_junction(grid.cell_index(cell)):
+				result.reason = "Needs a crossroads"
+			elif grid.is_ring(grid.cell_index(cell)):
+				result.reason = "Roundabout here"
+			else:
+				acting.append(cell)
+				result.cost = lights_type.cost
+		Tool.ROUNDABOUT:
+			var problem: String = grid.roundabout_problem(cells[0])
+			if problem != "":
+				result.reason = problem
+			else:
+				acting.append(cells[0])
+			result.cost = roundabout_type.cost
 		Tool.BULLDOZE when underground and water != null:
 			# In the underground view the bulldozer only takes pipes.
 			for cell: Vector2i in cells:
@@ -353,6 +387,11 @@ func _evaluate(cells: Array[Vector2i]) -> Dictionary:
 			for cell: Vector2i in cells:
 				var building: Building = grid.get_building(cell)
 				if building != null and not acting.has(building.cell):
+					# A roundabout's island goes with any of its ring roads.
+					var centre: Vector2i = grid.roundabout_centre_of(cell)
+					if centre != building.cell and centre.x >= 0 and not acting.has(centre):
+						acting.append(centre)
+						result.cost -= _refund(grid.get_building(centre))
 					acting.append(building.cell)
 					result.cost -= _refund(building)
 			if acting.is_empty():
@@ -383,14 +422,34 @@ func _apply(cells: Array[Vector2i]) -> void:
 		for cell: Vector2i in acting:
 			grid.remove(cell)
 		simulation.add_money(-int(plan.cost))
+	elif current_tool == Tool.DIRECTION:
+		_apply_direction(acting)
+		simulation.refresh_traffic()
+	elif current_tool == Tool.LIGHTS:
+		if not simulation.spend(plan.cost):
+			return
+		grid.set_lights(acting[0], not grid.has_lights(acting[0]))
+	elif current_tool == Tool.ROUNDABOUT:
+		if not simulation.spend(plan.cost):
+			return
+		grid.make_roundabout(acting[0], road_type, roundabout_type)
+		simulation.refresh_traffic()
 	else:
 		if not simulation.spend(plan.cost):
 			return
 		var type: BuildingType = type_for_tool(current_tool)
 		for cell: Vector2i in acting:
+			var keep_dir: int = -1
+			var keep_lights: bool = false
 			if not grid.is_free(cell):
+				keep_dir = grid.direction_at(cell)
+				keep_lights = grid.has_lights(cell)
 				grid.remove(cell)  # Upgrading a road to an avenue.
 			grid.place(type, cell, true, _rotation)
+			if keep_dir >= 0:
+				grid.set_direction(cell, keep_dir)
+			if keep_lights:
+				grid.set_lights(cell, true)
 	if sfx != null:
 		sfx.play_thunk()
 
@@ -446,7 +505,36 @@ func type_for_tool(tool: Tool) -> BuildingType:
 			return treatment_plant_type
 		Tool.PIPE:
 			return pipe_type
+		Tool.DIRECTION:
+			return direction_type
+		Tool.LIGHTS:
+			return lights_type
+		Tool.ROUNDABOUT:
+			return roundabout_type
 	return null
+
+
+## Direction tool. A drag sets the road one way in the drag direction (or back
+## to two way if it already was). A click cycles two way -> one way -> the
+## other way -> two way, along the road.
+func _apply_direction(cells: Array[Vector2i]) -> void:
+	if cells.size() > 1:
+		var step: Vector2i = cells[cells.size() - 1] - cells[0]
+		var d: int = 1 if step.x > 0 else 3 if step.x < 0 else 2 if step.y > 0 else 0
+		var all_set: bool = cells.all(func(c: Vector2i) -> bool: return grid.direction_at(c) == d)
+		for cell: Vector2i in cells:
+			grid.set_direction(cell, -1 if all_set else d)
+		return
+	var cell: Vector2i = cells[0]
+	var links: int = grid.road_links[grid.cell_index(cell)]
+	var choices: Array[int] = [0, 2]
+	if links & 10 and not links & 5:
+		choices = [1, 3]
+	elif links & 10 and links & 5:
+		choices = [0, 1, 2, 3]
+	var now: int = grid.direction_at(cell)
+	var at: int = choices.find(now)
+	grid.set_direction(cell, choices[at + 1] if at < choices.size() - 1 else -1)
 
 
 ## True for the water tools (they show the underground view).
@@ -509,7 +597,10 @@ func _update_preview() -> void:
 					boxes.append([building.cell, building.footprint, building.target_height() + 0.3])
 			elif not _dragging:
 				boxes.append([cell, Vector2i.ONE, 0.5])
-	elif tool_type != null and tool_type.kind != BuildingType.Kind.ROAD and current_tool != Tool.PIPE:
+	elif current_tool == Tool.ROUNDABOUT:
+		boxes.append([_hover_cell - Vector2i.ONE, Vector2i(3, 3), 0.4])
+	elif tool_type != null and tool_type.kind != BuildingType.Kind.ROAD and current_tool != Tool.PIPE \
+			and tool_type.kind != BuildingType.Kind.TRAFFIC:
 		boxes.append([anchor, size, _ghost_height(anchor)])
 	else:
 		for cell: Vector2i in cells:
@@ -566,8 +657,10 @@ func _ghost_height(cell: Vector2i) -> float:
 		return (building.target_height() if building != null else 0.2) + 0.3
 	if current_tool == Tool.ROAD or current_tool == Tool.AVENUE:
 		return Building.ROAD_HEIGHT + 0.08
-	if current_tool == Tool.PIPE:
+	if current_tool == Tool.PIPE or current_tool == Tool.DIRECTION:
 		return 0.4
+	if current_tool == Tool.LIGHTS:
+		return 3.0
 	if current_tool == Tool.PARK:
 		return 1.0
 	var type: BuildingType = type_for_tool(current_tool)

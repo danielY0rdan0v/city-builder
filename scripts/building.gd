@@ -55,6 +55,15 @@ var road_mask: int = 0
 ## south or west (the road on that side is one step higher).
 var ramp_dir: int = -1
 var _shown_ramp: int = -1
+## Roads only: -1 = two way, 0-3 = one way towards north, east, south or west.
+var one_way: int = -1
+## Roads only: shows traffic light poles.
+var shows_lights: bool = false
+## Roads only: part of a roundabout.
+var on_ring: bool = false
+## Roads only: built over water, standing on pillars.
+var is_bridge: bool = false
+var _shown_code: int = -1
 ## Used for the "pop" when placed. 1 = normal size.
 var pop_scale: float = 1.0:
 	set(value):
@@ -184,11 +193,25 @@ func set_road_mask(mask: int) -> void:
 
 ## Roads: which sides link (mask) and whether it is a ramp (ramp_dir, -1 = flat).
 func set_road_shape(mask: int, ramp: int) -> void:
-	if mask == road_mask and ramp == _shown_ramp:
-		return
 	road_mask = mask
 	ramp_dir = ramp
 	_shown_ramp = ramp
+	_rebuild_road_model()
+
+
+## Roads: arrows for one way, light poles and the roundabout look.
+func set_traffic_look(direction: int, lights: bool, ring: bool) -> void:
+	one_way = direction
+	shows_lights = lights
+	on_ring = ring
+	_rebuild_road_model()
+
+
+func _rebuild_road_model() -> void:
+	var code: int = _shape_code()
+	if code == _shown_code:
+		return
+	_shown_code = code
 	var shown: bool = not render_slots.is_empty()
 	if shown:
 		renderer.remove_building(self)
@@ -197,9 +220,11 @@ func set_road_shape(mask: int, ramp: int) -> void:
 		renderer.add_building(self)
 
 
-## The road mask plus the ramp side in bits 4-6 (0 = flat), for the model code.
+## The model code for roads: mask in bits 0-3, ramp side + 1 in bits 4-6,
+## one way direction + 1 in bits 7-9, lights bit 10, bridge bit 11, ring bit 12.
 func _shape_code() -> int:
-	return road_mask | ((ramp_dir + 1) << 4)
+	return road_mask | ((ramp_dir + 1) << 4) | ((one_way + 1) << 7) | (int(shows_lights) << 10) \
+		| (int(is_bridge) << 11) | (int(on_ring) << 12)
 
 
 func _refresh() -> void:

@@ -195,6 +195,8 @@ static func parts_for(type: BuildingType, level: int, seed_value: int, road_mask
 		BuildingType.Kind.PARK:
 			main = part(STARTER + _pick(["grass-trees.glb", "grass-trees-tall.glb", "grass-trees.glb",
 				"pavement-fountain.glb"], seed_value), 4.0, Vector3(0.0, 0.02, 0.0))
+		BuildingType.Kind.ISLAND:
+			main = part(STARTER + "pavement-fountain.glb", 4.0, Vector3(0.0, 0.02, 0.0))
 		BuildingType.Kind.SCHOOL:
 			base = part(STARTER + "pavement.glb")
 			main = fit(COMMERCIAL + "building-c.glb", 3.3, 4.0, Vector3.ZERO, Color(1.0, 0.92, 0.75))
@@ -239,7 +241,7 @@ static func parts_for(type: BuildingType, level: int, seed_value: int, road_mask
 static func _road_parts(code: int, avenue: bool) -> Array[Dictionary]:
 	var p: Array[Dictionary] = []
 	var mask: int = code & 15
-	var ramp: int = (code >> 4) - 1
+	var ramp: int = ((code >> 4) & 7) - 1
 	if ramp >= 0:
 		# A straight piece tilted up 1 m over its 4 m (about 14 degrees), its
 		# high end towards the ramp side. Stretched a little so it reaches.
@@ -250,6 +252,7 @@ static func _road_parts(code: int, avenue: bool) -> Array[Dictionary]:
 		slope.size = Vector3(4.0, 4.0, 4.12)
 		slope["tilt"] = atan2(1.0, 4.0)
 		p.append(slope)
+		p.append_array(BuildingModels.road_extras(code, 0.27))
 		return p
 	var count: int = 0
 	for bit: int in [1, 2, 4, 8]:
@@ -279,6 +282,7 @@ static func _road_parts(code: int, avenue: bool) -> Array[Dictionary]:
 	if road.shape < 0:
 		return p
 	p.append(road)
+	p.append_array(BuildingModels.road_extras(code, 0.27))
 	return p
 
 

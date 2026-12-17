@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="BuildingType" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/building_type.gd" id="1_type"]
+
+[resource]
+script = ExtResource("1_type")
+id = &"traffic_lights"
+display_name = "Traffic lights"
+kind = 13
+cost = 300
+color = Color(0.9, 0.25, 0.2, 1)
+upkeep = 0
+needs_road = false
+power_reach = 0
+category = 0
+description = "On a crossroads: 85% flow instead of 60%."
