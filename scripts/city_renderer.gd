@@ -79,6 +79,9 @@ func update_building(building: Building) -> void:
 			local = Transform3D(Basis(Vector3.UP, part.get("angle", 0.0)).scaled(part.size), part.offset)
 		var multimesh: MultiMesh = _multimeshes[shape]
 		var color: Color = (model_color * part.get("model_color", Color.WHITE)) if part.get("model", false) else (tint if part.tint else part.color)
+		if building.tint_override.a > 0.0 and not part.get("model", false) and not part.tint:
+			# Fixed-colour parts (masts, chimneys) take most of a view's colour too.
+			color = part.color.lerp(building.tint_override, 0.75)
 		multimesh.set_instance_transform(building.render_slots[i], base * local)
 		multimesh.set_instance_color(building.render_slots[i], color)
 

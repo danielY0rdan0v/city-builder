@@ -17,7 +17,7 @@ const AUTOSAVE_TEMP_PATH: String = "user://autosave.tmp"
 ## load; newer versions are refused. 5 = the generated world (seed, cleared
 ## forest) and owned plots; older saves load as a flat world with the city
 ## moved into plot (1, 1).
-const FORMAT_VERSION: int = 5
+const FORMAT_VERSION: int = 6
 ## Old (64 x 64) cities are moved by this many cells into the middle of the big map.
 const OLD_CITY_OFFSET := Vector2i(64, 64)
 

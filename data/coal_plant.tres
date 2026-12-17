@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="BuildingType" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/building_type.gd" id="1_type"]
+
+[resource]
+script = ExtResource("1_type")
+id = &"coal_plant"
+display_name = "Coal power plant"
+kind = 10
+cost = 12000
+color = Color(0.45, 0.42, 0.4, 1)
+upkeep = 150
+needs_road = true
+size = Vector2i(3, 3)
+height_levels = 3.0
+power_output = 500
+smoke_radius = 6
+category = 4
+description = "Makes 500 power. Smoke upsets homes nearby."
+unlock_population = 1000

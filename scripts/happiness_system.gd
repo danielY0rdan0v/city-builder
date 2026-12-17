@@ -30,6 +30,8 @@ var _land_bonus: int = 0
 var _land_threshold: float = 0.6
 var _smoke_penalty: int = 0
 var _jam_penalty: int = 0
+var _no_power_penalty: int = 0
+var _coal_penalty: int = 0
 
 
 func _ready() -> void:
@@ -59,7 +61,7 @@ func update_month(homes: Array[Building]) -> void:
 	for home: Building in homes:
 		var cell: Vector2i = home.cell
 		var target: float = clampf(base + _modifiers_at(cell.y * size + cell.x, home.commute_jammed,
-			cover, land, smoke, _no_reasons, false), 0.0, 100.0)
+			not _simulation.has_power(home), cover, land, smoke, _no_reasons, false), 0.0, 100.0)
 		var before: float = home.happiness
 		var after: float = move_toward(before, target, step)
 		if after != before:
@@ -109,11 +111,11 @@ func compute_breakdown(home_cell: Vector2i) -> Array[Dictionary]:
 ## every home every month (up to 4,096 of them).
 func _add_modifiers(home: Building, reasons: Array[Dictionary], explain: bool) -> int:
 	var index: int = home.cell.y * _simulation.grid.grid_size + home.cell.x
-	return _modifiers_at(index, home.commute_jammed, _simulation.get_cover_bits(),
+	return _modifiers_at(index, home.commute_jammed, not _simulation.has_power(home), _simulation.get_cover_bits(),
 		_simulation.land_value, _simulation.get_smoke_map(), reasons, explain)
 
 
-func _modifiers_at(index: int, jammed: bool, cover: PackedByteArray, land: PackedFloat32Array,
+func _modifiers_at(index: int, jammed: bool, no_power: bool, cover: PackedByteArray, land: PackedFloat32Array,
 		smoke: PackedByteArray, reasons: Array[Dictionary], explain: bool) -> int:
 	var sum: int = 0
 	var bits: int = cover[index]
@@ -141,6 +143,12 @@ func _modifiers_at(index: int, jammed: bool, cover: PackedByteArray, land: Packe
 	if jammed:
 		sum -= _jam_penalty
 		if explain: reasons.append({"label": "Traffic jam", "value": -_jam_penalty})
+	if bits & Simulation.COVER_COAL_SMOKE:
+		sum -= _coal_penalty
+		if explain: reasons.append({"label": "Coal smoke", "value": -_coal_penalty})
+	if no_power:
+		sum -= _no_power_penalty
+		if explain: reasons.append({"label": "No power", "value": -_no_power_penalty})
 	return sum
 
 
@@ -154,6 +162,8 @@ func _prepare() -> void:
 	_land_threshold = config.land_value_threshold
 	_smoke_penalty = config.smoke_penalty
 	_jam_penalty = config.jam_penalty
+	_no_power_penalty = config.no_power_penalty
+	_coal_penalty = config.coal_smoke_penalty
 
 
 ## New residents per month are multiplied by this: x0.5 at 0, x1.0 at 50, x1.5 at 100.

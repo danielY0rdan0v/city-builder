@@ -17,3 +17,4 @@ height_levels = 3.0
 category = 1
 description = "Big 2×2 block for 30 to 80 people."
 unlock_population = 300
+power_use = Array[int]([6, 10, 15])

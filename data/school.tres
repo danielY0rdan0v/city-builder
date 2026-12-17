@@ -16,3 +16,4 @@ service_radius = 8
 height_levels = 1.5
 category = 3
 description = "Educates nearby residents."
+power_use = Array[int]([4])

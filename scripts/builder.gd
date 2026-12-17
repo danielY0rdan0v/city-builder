@@ -7,7 +7,8 @@ signal tool_changed(tool: Tool)
 ## Sent when the player left-clicks a cell with no tool picked (to inspect it).
 signal cell_clicked(cell: Vector2i)
 
-enum Tool { NONE, ROAD, HOME, FACTORY, OFFICE, BULLDOZE, PARK, SCHOOL, UNIVERSITY, CITY_HALL, POLICE, FIRE, AVENUE, APARTMENT }
+enum Tool { NONE, ROAD, HOME, FACTORY, OFFICE, BULLDOZE, PARK, SCHOOL, UNIVERSITY, CITY_HALL, POLICE, FIRE, AVENUE, APARTMENT,
+	WINDMILL, COAL_PLANT, WIRE_TOWER }
 
 @export var grid: CityGrid
 @export var simulation: Simulation
@@ -29,6 +30,10 @@ enum Tool { NONE, ROAD, HOME, FACTORY, OFFICE, BULLDOZE, PARK, SCHOOL, UNIVERSIT
 @export var fire_type: BuildingType
 ## A 2 x 2 home (see data/apartment.tres).
 @export var apartment_type: BuildingType
+@export var windmill_type: BuildingType
+## 3 x 3, unlocks at Town.
+@export var coal_plant_type: BuildingType
+@export var wire_tower_type: BuildingType
 
 @export_group("Rules")
 ## Share of the cost you get back when you bulldoze something.
@@ -296,7 +301,8 @@ func _evaluate(cells: Array[Vector2i]) -> Dictionary:
 			if acting.is_empty():
 				result.reason = "Taken"
 		Tool.HOME, Tool.FACTORY, Tool.OFFICE, Tool.PARK, Tool.SCHOOL, Tool.UNIVERSITY, \
-				Tool.CITY_HALL, Tool.POLICE, Tool.FIRE, Tool.APARTMENT:
+				Tool.CITY_HALL, Tool.POLICE, Tool.FIRE, Tool.APARTMENT, \
+				Tool.WINDMILL, Tool.COAL_PLANT, Tool.WIRE_TOWER:
 			var type: BuildingType = type_for_tool(current_tool)
 			var size: Vector2i = type.footprint(_rotation)
 			var anchor: Vector2i = cells[0] if size == Vector2i.ONE else anchor_for(size)
@@ -387,7 +393,18 @@ func type_for_tool(tool: Tool) -> BuildingType:
 			return fire_type
 		Tool.APARTMENT:
 			return apartment_type
+		Tool.WINDMILL:
+			return windmill_type
+		Tool.COAL_PLANT:
+			return coal_plant_type
+		Tool.WIRE_TOWER:
+			return wire_tower_type
 	return null
+
+
+## True for the tools in the Utilities tab (they show the power view).
+func is_power_tool(tool: Tool) -> bool:
+	return tool == Tool.WINDMILL or tool == Tool.COAL_PLANT or tool == Tool.WIRE_TOWER
 
 
 func _refund(building: Building) -> int:

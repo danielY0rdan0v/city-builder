@@ -136,8 +136,51 @@ static func parts_for(type: BuildingType, level: int, seed_value: int, road_mask
 			p.append(box(Vector3(2.4, 2.4, 0.1), Color(0.3, 0.3, 0.32), 0.0, 0.0, 1.5))
 			p.append(body(Vector3(1.0, 6.5, 1.0), -1.1, 0.0, -1.0))
 			p.append(box(Vector3(1.2, 0.3, 1.2), WHITE, -1.1, 6.5, -1.0))
+		BuildingType.Kind.POWER:
+			p.append_array(_power_parts(type))
 		_:
 			p.append(body(Vector3(3.0, 3.0, 3.0)))
+	return p
+
+
+## Windmill, coal power plant and wire tower, made of simple shapes.
+static func _power_parts(type: BuildingType) -> Array[Dictionary]:
+	var p: Array[Dictionary] = []
+	const CONCRETE := Color(0.62, 0.62, 0.6)
+	if type.power_output == 0:
+		# Wire tower: a steel mast with two cross arms and white insulators.
+		p.append(box(Vector3(1.4, 0.2, 1.4), CONCRETE))
+		p.append(box(Vector3(0.3, 6.6, 0.3), METAL, 0.0, 0.2))
+		for arm: Array in [[5.9, 2.8], [4.9, 2.0]]:
+			p.append(box(Vector3(arm[1], 0.16, 0.16), METAL, 0.0, arm[0]))
+			for side: float in [-1.0, 1.0]:
+				p.append(box(Vector3(0.14, 0.35, 0.14), WHITE, side * (arm[1] * 0.5 - 0.1), arm[0] - 0.35))
+	elif not type.is_multi_cell():
+		# Windmill: a white mast, a hub and three blades facing the front (+z).
+		var hub := Vector3(0.0, 7.2, 0.45)
+		p.append(box(Vector3(1.4, 0.25, 1.4), CONCRETE))
+		p.append(cylinder(0.45, 7.2, WHITE, 0.0, 0.0, 0.0))
+		p.append(box(Vector3(0.6, 0.6, 1.1), WHITE, 0.0, hub.y - 0.3, 0.1))
+		for i: int in 3:
+			var spin: float = TAU * i / 3.0 + 0.3
+			# Turned a quarter around y, the tilt spins the blade in the x-y plane.
+			var turn := Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.RIGHT, spin)
+			var blade := part(Shape.BOX, Vector3(0.12, 3.0, 0.32), hub + turn * Vector3(0.0, 1.5, 0.0), WHITE)
+			blade.angle = PI * 0.5
+			blade.tilt = spin
+			p.append(blade)
+		p.append(sphere(0.55, Color(0.85, 0.85, 0.85), hub.x, hub.y, hub.z + 0.1))
+	else:
+		# Coal power plant (3 x 3 cells): hall, coal pile, two chimneys, cooling tower.
+		p.append(box(Vector3(11.6, 0.2, 11.6), Color(0.4, 0.4, 0.42)))
+		p.append(body(Vector3(6.0, 4.5, 4.6), -2.4, 0.2, 2.6))
+		p.append(roof(Vector3(6.2, 1.2, 4.8), ROOF_GREY, 4.7))
+		p.append(box(Vector3(3.0, 1.0, 3.0), Color(0.12, 0.12, 0.13), -3.6, 0.2, -3.4))
+		for x: float in [1.6, 3.4]:
+			p.append(cylinder(1.1, 13.0, Color(0.72, 0.7, 0.68), x, 0.2, -3.6))
+			p.append(cylinder(1.2, 0.8, Color(0.75, 0.2, 0.18), x, 11.4, -3.6))
+		p.append(cylinder(4.4, 7.0, Color(0.82, 0.82, 0.8), 2.6, 0.2, 2.6))
+		p.append(cylinder(3.4, 0.3, Color(0.3, 0.3, 0.32), 2.6, 7.2, 2.6))
 	return p
 
 

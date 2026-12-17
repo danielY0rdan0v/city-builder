@@ -14,3 +14,4 @@ upkeep = 2
 needs_road = true
 category = 2
 description = "Jobs that need educated workers."
+power_use = Array[int]([5, 8, 12])

@@ -23,6 +23,10 @@ extends Resource
 @export_range(0, 100) var max_unemployment_penalty: int = 20
 ## Points lost when a road on the home's commute was jammed last month.
 @export_range(0, 100) var jam_penalty: int = 10
+## Points lost when the home has no power (only once the grace months are over).
+@export_range(0, 100) var no_power_penalty: int = 25
+## Points lost when the home is within a coal power plant's smoke.
+@export_range(0, 100) var coal_smoke_penalty: int = 20
 
 @export_group("Effects")
 ## New residents per month are multiplied by growth_min_multiplier + happiness / 100,

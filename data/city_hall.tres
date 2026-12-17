@@ -19,3 +19,4 @@ requires_city_hall = false
 unique = true
 category = 3
 description = "Unlocks police and fire stations."
+power_use = Array[int]([8])

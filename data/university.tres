@@ -16,3 +16,4 @@ service_radius = 0
 height_levels = 3.0
 category = 3
 description = "Turns educated residents into graduates."
+power_use = Array[int]([8])

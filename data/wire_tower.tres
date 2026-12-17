@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="BuildingType" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/building_type.gd" id="1_type"]
+
+[resource]
+script = ExtResource("1_type")
+id = &"wire_tower"
+display_name = "Wire tower"
+kind = 10
+cost = 50
+color = Color(0.6, 0.62, 0.66, 1)
+upkeep = 1
+needs_road = false
+height_levels = 2.5
+power_reach = 6
+category = 4
+description = "Carries power 6 cells."

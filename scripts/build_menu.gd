@@ -38,6 +38,7 @@ var _slide: Tween
 @onready var _rows: Array[HBoxContainer] = [
 	$Panel/Tabs/Roads/CardRow, $Panel/Tabs/Homes/CardRow,
 	$Panel/Tabs/Work/CardRow, $Panel/Tabs/Services/CardRow,
+	$Panel/Tabs/Utilities/CardRow,
 ]
 
 

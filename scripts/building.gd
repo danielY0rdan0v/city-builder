@@ -29,6 +29,8 @@ var graduates: int = 0
 var happiness: float = 50.0
 ## Homes only: true if a road on the way to work was jammed last month.
 var commute_jammed: bool = false
+## False when no power reaches it (see PowerGrid). Roads and parks are always true.
+var powered: bool = true
 ## True when the building touches a road on one of its 4 sides.
 var connected: bool = true:
 	set = _set_connected

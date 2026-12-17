@@ -24,6 +24,8 @@ enum State { PLAYING, PAUSED, GAME_OVER }
 @export var happiness: HappinessSystem
 ## Milestones, loans and the debt counter (see bank/bank.gd).
 @export var bank: Bank
+## Decides which buildings have power. Optional: without it everything works.
+@export var power: PowerGrid
 
 @export_group("Balance")
 @export var starting_money: int = 20000
@@ -75,6 +77,10 @@ enum State { PLAYING, PAUSED, GAME_OVER }
 ## Gets an "unlocked!" message when the city is big enough.
 @export var city_hall_type: BuildingType
 
+@export_group("Electricity")
+## Months a new city (or an old save) gets before missing power has any effect.
+@export_range(0, 120) var power_grace_start: int = 12
+
 @export_group("Traffic")
 ## A road counts as jammed when its traffic is above this share of its capacity.
 @export var jam_threshold: float = 1.0
@@ -110,11 +116,15 @@ const COVER_PARK: int = 1
 const COVER_SCHOOL: int = 2
 const COVER_POLICE: int = 4
 const COVER_FIRE: int = 8
+## Smoke from a coal power plant (any building type with smoke_radius > 0).
+const COVER_COAL_SMOKE: int = 16
 var cover_bits := PackedByteArray()
 var _cover_dirty: bool = true
 var _announced_unlocks: Dictionary[StringName, bool] = {}
 
 ## Share of commuters who get to work without a traffic jam (1 = no jams).
+## Months left before buildings without power stop working. 0 = power is needed now.
+var power_grace_months: int = 12
 var traffic_score: float = 1.0
 ## Per cell (index = y * grid_size + x), worked out every month:
 ## traffic_load = commuters passing, traffic_dist = road steps to the nearest
@@ -128,6 +138,10 @@ var _timer: Timer
 
 func _ready() -> void:
 	money = starting_money
+	power_grace_months = power_grace_start
+	if power != null:
+		# Who has power decides which services cover; work it out again later.
+		power.power_changed.connect(func(_w: int, _p: int, _u: int) -> void: _cover_dirty = true)
 	_timer = Timer.new()
 	_timer.wait_time = month_length
 	_timer.timeout.connect(_on_month_timer)
@@ -146,6 +160,12 @@ func _ready() -> void:
 
 
 # --- Money -----------------------------------------------------------------
+
+## True when this building works as far as power goes: it has power, or the
+## city is still in its grace months.
+func has_power(building: Building) -> bool:
+	return power == null or power_grace_months > 0 or building.powered
+
 
 func can_afford(amount: int) -> bool:
 	return money >= amount
@@ -290,6 +310,9 @@ func run_month() -> void:
 	var factories: Array[Building] = city.factories
 	var offices: Array[Building] = city.offices
 	var total_jobs: int = factory_jobs + office_jobs
+	if power != null:
+		power.recompute()
+		_cover_dirty = true
 
 	if _land_value_dirty or _smoke_map.is_empty():
 		_recompute_land_value()
@@ -312,7 +335,7 @@ func run_month() -> void:
 		for home: Building in homes:
 			var free: int = home.free_space()
 			# Nobody moves into a home people are leaving.
-			if home.connected and free > 0 and not happiness.is_unhappy(home.happiness):
+			if home.connected and free > 0 and not happiness.is_unhappy(home.happiness) and has_power(home):
 				var arrivals: int = maxi(1, roundi(free * 0.25 * demand_homes * happiness.growth_multiplier(home.happiness)))
 				home.occupants += mini(arrivals, free)
 	population = _sum_occupants(homes)
@@ -370,6 +393,10 @@ func run_month() -> void:
 		money += bank_change
 		change += bank_change
 	month += 1
+	if power_grace_months > 0:
+		power_grace_months -= 1
+		if power_grace_months == 0:
+			city_event.emit("Power is now needed: buildings without power stop working.")
 	_announce_unlocks()
 	_emit_stats(change, income, upkeep, level_ups)
 	money_changed.emit(money)
@@ -429,7 +456,7 @@ func _assign_jobs(homes: Array[Building], factories: Array[Building], offices: A
 	var filled: int = 0
 	for group: Array[Building] in [factories, offices]:
 		for workplace: Building in _sorted_by_distance(group, centre):
-			var take: int = mini(workers, workplace.capacity()) if workplace.connected else 0
+			var take: int = mini(workers, workplace.capacity()) if workplace.connected and has_power(workplace) else 0
 			workplace.occupants = take
 			workers -= take
 			filled += take
@@ -497,6 +524,7 @@ func to_save_data() -> Dictionary:
 	return {
 		"money": money,
 		"month": month,
+		"power_grace": power_grace_months,
 		"announced": _announced_unlocks.keys().map(func(k: StringName) -> String: return String(k)),
 	}
 
@@ -505,6 +533,8 @@ func to_save_data() -> Dictionary:
 func from_save_data(data: Dictionary) -> void:
 	money = int(data.get("money", starting_money))
 	month = int(data.get("month", 1))
+	# Saves from before electricity get the full grace, like a new city.
+	power_grace_months = int(data.get("power_grace", power_grace_start))
 	# Older saves also have "months_in_debt" and "has_won"; the Bank keeps the
 	# debt counter now and there is no win, so those are ignored.
 	_announced_unlocks.clear()
@@ -517,6 +547,8 @@ func from_save_data(data: Dictionary) -> void:
 			_timer.start(month_length / speed)
 	var city: Dictionary = _count()
 	_update_demand(city)
+	if power != null:
+		power.recompute()
 	_refresh_covers()
 	educated = 0
 	graduates = 0
@@ -732,7 +764,7 @@ func get_smoke_map() -> PackedByteArray:
 ## Parks need no road; schools and stations only work while they touch a road.
 func _refresh_covers() -> void:
 	_cover_dirty = false
-	has_city_hall = grid.count_of_kind(BuildingType.Kind.CITY_HALL) > 0
+	has_city_hall = grid.buildings_of_kind(BuildingType.Kind.CITY_HALL).any(has_power)
 	var size: int = grid.grid_size
 	var bits := PackedByteArray()
 	bits.resize(size * size)
@@ -740,7 +772,7 @@ func _refresh_covers() -> void:
 			BuildingType.Kind.POLICE, BuildingType.Kind.FIRE]:
 		var bit: int = cover_bit(kind)
 		for building: Building in grid.buildings_of_kind(kind):
-			if kind != BuildingType.Kind.PARK and not building.connected:
+			if kind != BuildingType.Kind.PARK and (not building.connected or not has_power(building)):
 				continue
 			var radius: int = get_reach_radius(building.type)
 			if radius <= 0:
@@ -753,6 +785,17 @@ func _refresh_covers() -> void:
 					var cell: Vector2i = building.cell + Vector2i(dx, dy)
 					if in_reach(Vector2i(dx, dy), radius) and grid.is_in_bounds(cell):
 						bits[cell.y * size + cell.x] |= bit
+	# Coal smoke: a circle around the middle of the plant.
+	for plant: Building in grid.buildings_of_kind(BuildingType.Kind.POWER):
+		var smoke: int = plant.type.smoke_radius
+		if smoke <= 0:
+			continue
+		var middle: Vector2i = plant.cell + plant.footprint / 2
+		for dx: int in range(-smoke, smoke + 1):
+			for dy: int in range(-smoke, smoke + 1):
+				var cell: Vector2i = middle + Vector2i(dx, dy)
+				if in_reach(Vector2i(dx, dy), smoke) and grid.is_in_bounds(cell):
+					bits[cell.y * size + cell.x] |= COVER_COAL_SMOKE
 	cover_bits = bits
 
 
@@ -822,7 +865,7 @@ func homes_served_by(service: Building, homes: Array[Building]) -> Array[Buildin
 func _educate(services: Array[Building], homes: Array[Building]) -> void:
 	for service: Building in services:
 		service.occupants = 0
-		if not service.connected:
+		if not service.connected or not has_power(service):
 			continue
 		var is_university: bool = service.type.kind == BuildingType.Kind.UNIVERSITY
 		var seats: int = service.capacity()

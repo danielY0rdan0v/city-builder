@@ -13,6 +13,8 @@ extends CanvasLayer
 @export var bank: Bank
 @export var plots: LandPlots
 @export var land_view: LandView
+@export var power: PowerGrid
+@export var power_view: PowerView
 
 @onready var _money_label: Label = %MoneyLabel
 @onready var _population_label: Label = %PopulationLabel
@@ -70,6 +72,7 @@ func _ready() -> void:
 
 	_setup_bank()
 	_setup_land()
+	_setup_power()
 
 	_build_menu.setup(simulation, builder.sfx)
 	_build_button.pressed.connect(_build_menu.toggle)
@@ -131,6 +134,38 @@ func _debug_key(keycode: Key) -> void:
 			return
 	_happiness_panel.refresh()
 	get_viewport().set_input_as_handled()
+
+
+const POWER_OK := Color(1, 1, 1)
+const POWER_SHORT := Color("#f2a03a")
+const POWER_OUT := Color("#e04a3a")
+
+
+func _setup_power() -> void:
+	var label: Label = %PowerLabel
+	var grace: Label = %GraceLabel
+	if power == null:
+		label.get_parent().visible = false
+		return
+	var refresh := func() -> void:
+		label.text = "⚡ %s / %s" % [_group_digits(power.wanted), _group_digits(power.produced)]
+		var short: bool = power.unpowered_count > 0
+		var enforced: bool = simulation.power_grace_months <= 0
+		label.add_theme_color_override("font_color",
+			POWER_OK if not short else (POWER_OUT if enforced else POWER_SHORT))
+		if not enforced:
+			grace.text = "Power needed in %d month%s" % [simulation.power_grace_months,
+				"" if simulation.power_grace_months == 1 else "s"]
+		else:
+			grace.text = "%d without power" % power.unpowered_count
+		grace.visible = not enforced or short
+	power.power_changed.connect(refresh.unbind(3))
+	simulation.month_passed.connect(refresh.unbind(1))
+	refresh.call()
+	if power_view != null:
+		var button: Button = %PowerButton
+		button.pressed.connect(power_view.toggle)
+		power_view.toggled.connect(button.set_pressed_no_signal)
 
 
 func _setup_land() -> void:

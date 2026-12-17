@@ -86,3 +86,14 @@ metadata/_tab_index = 3
 [node name="CardRow" type="HBoxContainer" parent="Panel/Tabs/Services"]
 layout_mode = 2
 theme_override_constants/separation = 10
+
+[node name="Utilities" type="ScrollContainer" parent="Panel/Tabs"]
+follow_focus = true
+visible = false
+layout_mode = 2
+vertical_scroll_mode = 0
+metadata/_tab_index = 4
+
+[node name="CardRow" type="HBoxContainer" parent="Panel/Tabs/Utilities"]
+layout_mode = 2
+theme_override_constants/separation = 10

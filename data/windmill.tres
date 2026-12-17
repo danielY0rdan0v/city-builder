@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="BuildingType" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/building_type.gd" id="1_type"]
+
+[resource]
+script = ExtResource("1_type")
+id = &"windmill"
+display_name = "Windmill"
+kind = 10
+cost = 1000
+color = Color(0.92, 0.93, 0.95, 1)
+upkeep = 10
+needs_road = false
+height_levels = 3.0
+power_output = 40
+power_output_hill = 60
+category = 4
+description = "Makes 40 power, 60 on a hill."

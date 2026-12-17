@@ -14,3 +14,4 @@ upkeep = 2
 needs_road = true
 category = 2
 description = "Jobs for anyone. Smoke lowers land value."
+power_use = Array[int]([8, 12, 16])

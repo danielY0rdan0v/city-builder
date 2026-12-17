@@ -1,4 +1,4 @@
-[gd_scene load_steps=25 format=3]
+[gd_scene load_steps=31 format=3]
 
 [ext_resource type="Script" path="res://scripts/camera_rig.gd" id="1_rig"]
 [ext_resource type="Shader" path="res://shaders/ground_grid.gdshader" id="2_grid"]
@@ -33,6 +33,12 @@
 [ext_resource type="Script" path="res://world/terrain_view.gd" id="31_terrain"]
 [ext_resource type="Script" path="res://world/land_plots.gd" id="32_plots"]
 [ext_resource type="Script" path="res://world/land_view.gd" id="33_land_view"]
+[ext_resource type="Script" path="res://power/power_grid.gd" id="34_power"]
+[ext_resource type="Script" path="res://power/power_view.gd" id="35_power_view"]
+[ext_resource type="Script" path="res://power/power_icons.gd" id="36_power_icons"]
+[ext_resource type="Resource" path="res://data/windmill.tres" id="37_windmill"]
+[ext_resource type="Resource" path="res://data/coal_plant.tres" id="38_coal"]
+[ext_resource type="Resource" path="res://data/wire_tower.tres" id="39_wire"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
 sky_top_color = Color(0.36, 0.56, 0.82, 1)
@@ -117,12 +123,19 @@ renderer = NodePath("../CityRenderer")
 world = NodePath("../WorldMap")
 plots = NodePath("../LandPlots")
 
-[node name="Simulation" type="Node" parent="." node_paths=PackedStringArray("grid", "sfx", "happiness", "bank")]
+[node name="PowerGrid" type="Node" parent="." node_paths=PackedStringArray("grid", "world", "sfx")]
+script = ExtResource("34_power")
+grid = NodePath("../CityGrid")
+world = NodePath("../WorldMap")
+sfx = NodePath("../Sfx")
+
+[node name="Simulation" type="Node" parent="." node_paths=PackedStringArray("grid", "sfx", "happiness", "bank", "power")]
 script = ExtResource("4_sim")
 grid = NodePath("../CityGrid")
 sfx = NodePath("../Sfx")
 happiness = NodePath("HappinessSystem")
 bank = NodePath("../Bank")
+power = NodePath("../PowerGrid")
 city_hall_type = ExtResource("16_city_hall")
 
 [node name="HappinessSystem" type="Node" parent="Simulation"]
@@ -147,6 +160,9 @@ city_hall_type = ExtResource("16_city_hall")
 police_type = ExtResource("17_police")
 fire_type = ExtResource("18_fire")
 apartment_type = ExtResource("29_apartment")
+windmill_type = ExtResource("37_windmill")
+coal_plant_type = ExtResource("38_coal")
+wire_tower_type = ExtResource("39_wire")
 
 [node name="Traffic" type="Node3D" parent="." node_paths=PackedStringArray("simulation", "grid")]
 script = ExtResource("22_traffic")
@@ -177,6 +193,18 @@ script = ExtResource("25_happiness_view")
 simulation = NodePath("../Simulation")
 grid = NodePath("../CityGrid")
 
+[node name="PowerView" type="Node3D" parent="." node_paths=PackedStringArray("power", "grid", "builder", "happiness_view")]
+script = ExtResource("35_power_view")
+power = NodePath("../PowerGrid")
+grid = NodePath("../CityGrid")
+builder = NodePath("../Builder")
+happiness_view = NodePath("../HappinessView")
+
+[node name="PowerIcons" type="MultiMeshInstance3D" parent="." node_paths=PackedStringArray("power", "grid")]
+script = ExtResource("36_power_icons")
+power = NodePath("../PowerGrid")
+grid = NodePath("../CityGrid")
+
 [node name="SaveGame" type="Node" parent="." node_paths=PackedStringArray("simulation", "grid", "builder", "bank", "world", "plots")]
 script = ExtResource("20_save")
 simulation = NodePath("../Simulation")
@@ -186,7 +214,9 @@ bank = NodePath("../Bank")
 world = NodePath("../WorldMap")
 plots = NodePath("../LandPlots")
 
-[node name="HUD" parent="." node_paths=PackedStringArray("simulation", "builder", "land_value_overlay", "save_game", "traffic", "happiness_view", "bank", "plots", "land_view") instance=ExtResource("11_hud")]
+[node name="HUD" parent="." node_paths=PackedStringArray("simulation", "builder", "land_value_overlay", "save_game", "traffic", "happiness_view", "bank", "plots", "land_view", "power", "power_view") instance=ExtResource("11_hud")]
+power = NodePath("../PowerGrid")
+power_view = NodePath("../PowerView")
 plots = NodePath("../LandPlots")
 land_view = NodePath("../LandView")
 simulation = NodePath("../Simulation")
