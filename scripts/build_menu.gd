@@ -47,6 +47,11 @@ func _ready() -> void:
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	_build_cards()
+	# Cards show a grey placeholder until the pictures are rendered.
+	var renderer := BuildingIcons.new()
+	add_child(renderer)
+	renderer.icons_ready.connect(set_icons)
+	renderer.render_all.call_deferred(card_types())
 
 
 ## Called once by the HUD. The menu listens to the simulation's signals, so it
