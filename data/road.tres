@@ -13,3 +13,5 @@ color = Color(0.42, 0.42, 0.45, 1)
 upkeep = 1
 needs_road = false
 traffic_capacity = 150
+category = 0
+description = "Connects buildings. Cars drive on it."

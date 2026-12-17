@@ -5,6 +5,8 @@ extends Resource
 ## Inspector without touching code.
 
 enum Kind { ROAD, HOME, FACTORY, OFFICE, PARK, SCHOOL, UNIVERSITY, CITY_HALL, POLICE, FIRE }
+## Which tab of the build menu it appears in.
+enum Category { ROADS, HOMES, WORK, SERVICES }
 
 @export var id: StringName
 @export var display_name: String = ""
@@ -25,6 +27,12 @@ enum Kind { ROAD, HOME, FACTORY, OFFICE, PARK, SCHOOL, UNIVERSITY, CITY_HALL, PO
 @export var traffic_capacity: int = 0
 ## Box height in building levels (1 level = 3 m). Used for buildings that don't level up.
 @export var height_levels: float = 1.0
+
+@export_group("Build menu")
+## The build menu tab this appears in.
+@export var category: Category = Category.ROADS
+## One short line shown on the build menu card.
+@export_multiline var description: String = ""
 
 @export_group("Unlocks")
 ## The city needs at least this many people before it can be built.

@@ -17,3 +17,5 @@ height_levels = 1.5
 unlock_population = 0
 requires_city_hall = true
 unique = false
+category = 3
+description = "Puts out fires nearby."

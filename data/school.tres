@@ -14,3 +14,5 @@ upkeep = 20
 needs_road = true
 service_radius = 8
 height_levels = 1.5
+category = 3
+description = "Educates nearby residents."

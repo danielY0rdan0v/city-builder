@@ -13,3 +13,5 @@ color = Color(0.3, 0.3, 0.34, 1)
 upkeep = 3
 needs_road = false
 traffic_capacity = 600
+category = 0
+description = "Wide road, carries 4x the traffic."

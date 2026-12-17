@@ -12,3 +12,5 @@ capacity = Array[int]([])
 color = Color(0.2, 0.55, 0.22, 1)
 upkeep = 3
 needs_road = false
+category = 3
+description = "Raises land value nearby."

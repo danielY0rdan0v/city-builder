@@ -12,3 +12,5 @@ capacity = Array[int]([8, 16, 30])
 color = Color(0.95, 0.8, 0.25, 1)
 upkeep = 2
 needs_road = true
+category = 2
+description = "Jobs for anyone. Smoke lowers land value."

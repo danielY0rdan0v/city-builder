@@ -74,8 +74,17 @@ func _ready() -> void:
 	builder.tool_changed.connect(_on_tool_changed)
 
 	_end_panel.visible = false
+	_print_catalog()
 	_shown_money = simulation.starting_money
 	_on_tool_changed(builder.current_tool)
+
+
+## Build menu step 1 check: lists every building the catalog finds.
+## (Temporary; the build menu replaces this in step 2.)
+func _print_catalog() -> void:
+	for type: BuildingType in BuildingCatalog.load_all("res://data/"):
+		print("Building: %s  category %s  $%d  unlock %d people" % [
+			type.display_name, BuildingType.Category.keys()[type.category], type.cost, type.unlock_population])
 
 
 func _unhandled_input(event: InputEvent) -> void:

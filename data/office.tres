@@ -12,3 +12,5 @@ capacity = Array[int]([6, 15, 30])
 color = Color(0.3, 0.55, 0.95, 1)
 upkeep = 2
 needs_road = true
+category = 2
+description = "Jobs that need educated workers."

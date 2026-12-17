@@ -17,3 +17,5 @@ height_levels = 2.5
 unlock_population = 150
 requires_city_hall = false
 unique = true
+category = 3
+description = "Unlocks police and fire stations."
