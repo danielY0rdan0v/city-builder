@@ -164,7 +164,7 @@ func _place_car(i: int, route: PackedInt32Array, progress: float) -> void:
 	var to: Vector3 = grid.cell_to_world(grid.index_to_cell(route[step + 1]))
 	var direction: Vector3 = (to - from).normalized()
 	var right: Vector3 = direction.cross(Vector3.UP)
-	var position_now: Vector3 = from.lerp(to, t) + right * lane_offset + Vector3(0.0, 0.47, 0.0)
+	var position_now: Vector3 = from.lerp(to, t) + right * lane_offset + Vector3(0.0, 0.57 if KenneyModels.enabled else 0.47, 0.0)
 	var basis := Basis.looking_at(direction, Vector3.UP)
 	_multimesh.set_instance_transform(i, Transform3D(basis, position_now))
 	_multimesh.set_instance_color(i, CAR_COLORS[(route[0] + i) % CAR_COLORS.size()])

@@ -14,25 +14,31 @@ const START_CAPACITY: int = 1024
 ## The models are designed for 4 m cells; they are scaled to the real cell size.
 @export var cell_size: float = 4.0
 
-var _multimeshes: Array[MultiMesh] = []
-## For each shape, for each instance: [Building, part index].
-var _owners: Array[Array] = []
+## shape number -> MultiMesh. Basic shapes are made at the start; Kenney
+## models (see KenneyModels) get theirs the first time they are used.
+var _multimeshes: Dictionary = {}
+## shape number -> for each instance: [Building, part index].
+var _owners: Dictionary = {}
 
 
 func _ready() -> void:
 	for shape: int in BuildingModels.Shape.size():
-		var multimesh := MultiMesh.new()
-		multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		multimesh.use_colors = true
-		multimesh.mesh = _make_mesh(shape)
-		multimesh.instance_count = START_CAPACITY
-		multimesh.visible_instance_count = 0
-		var instance := MultiMeshInstance3D.new()
-		instance.multimesh = multimesh
-		instance.name = BuildingModels.Shape.keys()[shape]
-		add_child(instance)
-		_multimeshes.append(multimesh)
-		_owners.append([])
+		_add_shape(shape, _make_mesh(shape), BuildingModels.Shape.keys()[shape])
+
+
+func _add_shape(shape: int, mesh: Mesh, label: String) -> void:
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_colors = true
+	multimesh.mesh = mesh
+	multimesh.instance_count = 64 if KenneyModels.is_model_shape(shape) else START_CAPACITY
+	multimesh.visible_instance_count = 0
+	var instance := MultiMeshInstance3D.new()
+	instance.multimesh = multimesh
+	instance.name = label
+	add_child(instance)
+	_multimeshes[shape] = multimesh
+	_owners[shape] = []
 
 
 func add_building(building: Building) -> void:
@@ -51,17 +57,23 @@ func update_building(building: Building) -> void:
 	var base_basis := Basis(Vector3.UP, building.facing_angle).scaled(
 		Vector3(building.pop_scale, building.pop_scale * building.height_scale, building.pop_scale) * model_scale)
 	var base := Transform3D(base_basis, building.position)
-	var tint: Color = building.type.color if building.connected or not building.type.needs_road \
+	var cut_off: bool = not building.connected and building.type.needs_road
+	var tint: Color = building.type.color if not cut_off \
 		else building.type.color.lerp(Color(0.25, 0.25, 0.25), 0.65)
+	# Kenney models keep their own colours (white), go grey when cut off, and
+	# take a light wash of the traffic colour in the traffic view.
+	var model_color: Color = Color(0.45, 0.45, 0.45) if cut_off else Color.WHITE
 	if building.tint_override.a > 0.0:
 		tint = building.tint_override
+		model_color = Color.WHITE.lerp(building.tint_override, 0.75)
 	for i: int in building.parts.size():
 		var part: Dictionary = building.parts[i]
 		var shape: int = part.shape
-		var local := Transform3D(Basis.from_scale(part.size), part.offset)
+		var local := Transform3D(Basis(Vector3.UP, part.get("angle", 0.0)).scaled(part.size), part.offset)
 		var multimesh: MultiMesh = _multimeshes[shape]
+		var color: Color = (model_color * part.get("model_color", Color.WHITE)) if part.get("model", false) else (tint if part.tint else part.color)
 		multimesh.set_instance_transform(building.render_slots[i], base * local)
-		multimesh.set_instance_color(building.render_slots[i], tint if part.tint else part.color)
+		multimesh.set_instance_color(building.render_slots[i], color)
 
 
 func remove_building(building: Building) -> void:
@@ -77,12 +89,14 @@ func remove_building(building: Building) -> void:
 
 func instance_count() -> int:
 	var total: int = 0
-	for multimesh: MultiMesh in _multimeshes:
+	for multimesh: MultiMesh in _multimeshes.values():
 		total += multimesh.visible_instance_count
 	return total
 
 
 func _allocate(shape: int, building: Building, part_index: int) -> int:
+	if not _multimeshes.has(shape):
+		_add_shape(shape, KenneyModels.mesh(shape), "Model%d" % shape)
 	var multimesh: MultiMesh = _multimeshes[shape]
 	var slot: int = multimesh.visible_instance_count
 	if slot >= multimesh.instance_count:

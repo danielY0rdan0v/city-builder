@@ -7,6 +7,8 @@ signal building_placed(building: Building)
 signal building_removed(building: Building)
 
 const NEIGHBORS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+## North, east, south, west: the order of the bits in a road mask.
+const ROAD_SIDES: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 
 ## Number of cells along each side of the square map.
 @export var grid_size: int = 64
@@ -97,7 +99,12 @@ func has_kind_within(cell: Vector2i, radius: int, kind: BuildingType.Kind) -> bo
 func place(type: BuildingType, cell: Vector2i, play_pop: bool = true) -> Building:
 	assert(is_free(cell), "Tried to build on a cell that is taken or off the map.")
 	var building := Building.new()
-	building.setup(type, cell, renderer, _facing_for(cell))
+	if type.kind == BuildingType.Kind.ROAD:
+		building.road_mask = road_mask_at(cell)
+	var facing: float = _facing_for(cell)
+	if type.kind == BuildingType.Kind.ROAD and KenneyModels.enabled:
+		facing = 0.0  # Kenney road pieces turn themselves (see KenneyModels).
+	building.setup(type, cell, renderer, facing)
 	building.position = cell_to_world(cell)
 	buildings[cell] = building
 	_by_kind[type.kind].append(building)
@@ -158,9 +165,25 @@ func get_all_buildings() -> Array[Building]:
 	return result
 
 
+## Which sides of a cell have a road: 1 = north (-z), 2 = east (+x), 4 = south (+z), 8 = west (-x).
+func road_mask_at(cell: Vector2i) -> int:
+	var mask: int = 0
+	var bit: int = 1
+	for offset: Vector2i in ROAD_SIDES:
+		var neighbor: Building = get_building(cell + offset)
+		if neighbor != null and neighbor.is_road():
+			mask |= bit
+		bit <<= 1
+	return mask
+
+
 ## After a road is added or removed, re-check the 4 buildings around it.
 func _refresh_neighbors(cell: Vector2i) -> void:
 	for offset: Vector2i in NEIGHBORS:
 		var neighbor: Building = get_building(cell + offset)
-		if neighbor != null and not neighbor.is_road():
+		if neighbor == null:
+			continue
+		if neighbor.is_road():
+			neighbor.set_road_mask(road_mask_at(neighbor.cell))
+		else:
 			neighbor.connected = touches_road(neighbor.cell) or not neighbor.type.needs_road

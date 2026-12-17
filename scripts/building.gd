@@ -29,6 +29,9 @@ var parts: Array[Dictionary] = []
 var render_slots: Array[int] = []
 ## Turn around the vertical axis so the front faces the road.
 var facing_angle: float = 0.0
+## Roads only: which sides have a road next to them (1 = north, 2 = east,
+## 4 = south, 8 = west). Picks the straight, corner, T or crossing piece.
+var road_mask: int = 0
 ## Used for the "pop" when placed. 1 = normal size.
 var pop_scale: float = 1.0:
 	set(value):
@@ -54,7 +57,7 @@ func setup(building_type: BuildingType, grid_cell: Vector2i, city_renderer: City
 	cell = grid_cell
 	renderer = city_renderer
 	facing_angle = facing
-	parts = BuildingModels.parts_for(type, level, _seed())
+	parts = BuildingModels.parts_for(type, level, _seed(), road_mask)
 
 
 ## Call after the building has its position. play_pop = false skips the animation (loading a save).
@@ -119,7 +122,7 @@ func target_height() -> float:
 func set_level(new_level: int, animate: bool = true) -> void:
 	var old_height: float = BuildingModels.model_height(parts)
 	level = clampi(new_level, 1, type.max_level())
-	var new_parts: Array[Dictionary] = BuildingModels.parts_for(type, level, _seed())
+	var new_parts: Array[Dictionary] = BuildingModels.parts_for(type, level, _seed(), road_mask)
 	var shown: bool = not render_slots.is_empty()
 	if shown:
 		renderer.remove_building(self)
@@ -136,6 +139,19 @@ func set_level(new_level: int, animate: bool = true) -> void:
 	_level_tween = create_tween()
 	_level_tween.tween_property(self, "height_scale", 1.0, 0.4) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Roads: pick the piece again after a neighbouring road was added or removed.
+func set_road_mask(mask: int) -> void:
+	if mask == road_mask:
+		return
+	road_mask = mask
+	var shown: bool = not render_slots.is_empty()
+	if shown:
+		renderer.remove_building(self)
+	parts = BuildingModels.parts_for(type, level, _seed(), road_mask)
+	if shown:
+		renderer.add_building(self)
 
 
 func _refresh() -> void:

@@ -48,7 +48,11 @@ static func sphere(diameter: float, color: Color, x: float, y: float, z: float, 
 ## The parts for one building type at one level. The front of every model faces +z
 ## (the renderer turns the model so the front faces the road).
 ## `seed_value` makes small random differences, such as where park trees stand.
-static func parts_for(type: BuildingType, level: int, seed_value: int) -> Array[Dictionary]:
+static func parts_for(type: BuildingType, level: int, seed_value: int, road_mask: int = 0) -> Array[Dictionary]:
+	if KenneyModels.enabled:
+		var kenney: Array[Dictionary] = KenneyModels.parts_for(type, level, seed_value, road_mask)
+		if not kenney.is_empty():
+			return kenney
 	var p: Array[Dictionary] = []
 	match type.kind:
 		BuildingType.Kind.ROAD:
@@ -143,5 +147,8 @@ static func model_height(parts: Array[Dictionary]) -> float:
 	for p: Dictionary in parts:
 		var offset: Vector3 = p.offset
 		var size: Vector3 = p.size
-		top = maxf(top, offset.y + size.y * 0.5)
+		if p.get("model", false):
+			top = maxf(top, offset.y + KenneyModels.height(p.shape) * size.y)
+		else:
+			top = maxf(top, offset.y + size.y * 0.5)
 	return top

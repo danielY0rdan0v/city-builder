@@ -6,7 +6,11 @@ The full design is in [`docs/city-builder-prototype.md`](docs/city-builder-proto
 
 ## Play it (Windows)
 
-**[Download City Builder for Windows](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-windows.zip)** (37 MB zip)
+**[Download City Builder for Windows, with the Kenney City Kit look](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-kenney-windows.zip)** (newest version)
+
+![The Kenney City Kit look](docs/screenshots/phase-7/k_2_town_wide.png)
+
+Older version with the simple block models: [CityBuilder-windows.zip](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-windows.zip)
 
 1. Download the zip and unzip it.
 2. Double-click **CityBuilder.exe**. You don't need to install anything.
@@ -68,7 +72,13 @@ it's game over.
 - [x] **Phase 5: Save and load, building models, MultiMesh** (branch `phase-5-models-save`). Every building now has a simple model made from boxes, roofs, cylinders and spheres: houses with roofs that grow into apartment blocks, factories with chimneys, glass office towers, a domed university and city hall, and police and fire stations. Buildings turn to face their road. Everything is drawn with 4 MultiMeshes (one per shape), so about 2,000 buildings take 4 draw calls. Save with F5 and load with F9. The save file is `user://city_save.json`. The monthly simulation takes about 4 ms with 2,000 buildings plus roads (measured headless), down from about 24 ms before the speed-ups.
 - [x] **Phase 6: Traffic and road types** (branch `phase-6-traffic`). Every month, each resident drives to the nearest job along the roads. A small road carries 150 commuters a month, and an avenue ($30, $3 a month) carries 600. Drag an avenue over a road to upgrade it for the difference. Homes whose way to work is jammed, or that can't reach any job, lower the Traffic score, and that lowers attractiveness. Little cars drive the real routes and slow down in jams. Press T to colour roads blue (free), yellow (busy) or red (jammed).
 
-Each phase branch includes all the phases before it, so `phase-6-traffic` is the newest full game.
+- [x] **Phase 7: Kenney City Kit look** (branch `phase-7-kenney-design`). Buildings and roads use free CC0 models by [Kenney](https://kenney.nl): the [City Kit (Commercial)](https://kenney.nl/assets/city-kit-commercial) for apartment blocks, shops, office towers and the government buildings, and the road, house, garage and park tiles from Kenney's [Starter Kit City Builder](https://github.com/KenneyNL/Starter-Kit-City-Builder). Roads pick the right straight, corner, T or crossing piece by themselves, and avenues get street lights. Homes start as small houses, then become apartment blocks and towers. Each model still has its own MultiMesh, so big cities stay fast. To go back to the block models, set `KenneyModels.enabled = false` in `scripts/kenney_models.gd`.
+
+Each phase branch includes all the phases before it, so `phase-7-kenney-design` is the newest full game.
+
+## Credits
+
+3D models by Kenney (www.kenney.nl), released under CC0. See `assets/kenney/LICENSE.txt`.
 
 ## Project layout
 
