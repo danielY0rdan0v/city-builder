@@ -6,17 +6,17 @@ The full design is in [`docs/city-builder-prototype.md`](docs/city-builder-proto
 
 ## Play it (Windows)
 
-**[Download City Builder for Windows, with the Kenney City Kit look](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-kenney-windows.zip)** (newest version, 39 MB zip)
+**[Download City Builder for Windows, with the slide-up build menu](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-build-menu-windows.zip)** (newest version, 39 MB zip)
 
-![The Kenney City Kit look](docs/screenshots/phase-7/k_2_town_wide.png)
+![The build menu over a small town](docs/screenshots/build-menu/build_menu_over_town.png)
 
-Older version with the simple block models: [CityBuilder-windows.zip](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-windows.zip)
+Older versions: [Kenney look with the old toolbar](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-kenney-windows.zip), [simple block models](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-windows.zip)
 
 1. Download the zip and unzip it.
 2. Double-click **CityBuilder.exe**. You don't need to install anything.
 3. If Windows says "Windows protected your PC", click **More info → Run anyway**.
 
-Controls: WASD to move, mouse wheel to zoom, Q/E to turn, 1 for roads, 2 for homes. Reach 1,000 people to win.
+Controls: WASD to move, mouse wheel to zoom, Q/E to turn, B for the build menu. Reach 1,000 people to win.
 
 ## How to open it
 
@@ -34,12 +34,13 @@ Controls: WASD to move, mouse wheel to zoom, Q/E to turn, 1 for roads, 2 for hom
 | Pan | W A S D, or move the mouse to the screen edge |
 | Zoom | Mouse wheel (20 m to 120 m high) |
 | Rotate 90° | Q / E |
-| Choose tool | 1 Road, 2 Home, 3 Factory, 4 Office, 5 Bulldoze (or the toolbar) |
+| Build menu | B or the Build button. Z / X switch tabs, Esc closes. Gamepad: Y, bumpers, D-pad, A, B |
+| Choose tool | 1 Road, 2 Home, 3 Factory, 4 Office, 5 Bulldoze (or a card in the build menu) |
 | Build | Left click (drag for roads and bulldozing) |
 | Cancel | Right click or Esc |
 | Pause | Space or the Pause button; ×1 and ×3 change the speed |
 | Park | 6 |
-| Land value view | L (or the toolbar button) |
+| Land value view | L (or the Land value button) |
 | School / University | 7 / 8 |
 | City hall / Police / Fire station | 9 / 0 / - |
 | Save / Load | F5 / F9 (or the Save and Load buttons) |
@@ -74,7 +75,9 @@ it's game over.
 
 - [x] **Phase 7: Kenney City Kit look** (branch `phase-7-kenney-design`). Buildings and roads use free CC0 models by [Kenney](https://kenney.nl): the [City Kit (Commercial)](https://kenney.nl/assets/city-kit-commercial) for apartment blocks, shops, office towers and the government buildings, and the road, house, garage and park tiles from Kenney's [Starter Kit City Builder](https://github.com/KenneyNL/Starter-Kit-City-Builder). Roads pick the right straight, corner, T or crossing piece by themselves, and avenues get street lights. Homes start as small houses, then become apartment blocks and towers. Each model still has its own MultiMesh, so big cities stay fast. To go back to the block models, set `KenneyModels.enabled = false` in `scripts/kenney_models.gd`.
 
-Each phase branch includes all the phases before it, so `phase-7-kenney-design` is the newest full game.
+- [x] **Build menu** (branch `claude/project-thread-22w79l`, brief in [`docs/briefs/build-menu.md`](docs/briefs/build-menu.md)). The 13-button toolbar is now a bottom bar with Build, Bulldoze, Land value and Traffic. Build (or B) slides up a panel with Roads, Homes, Work and Services tabs and one card per building, with a picture rendered from its real model, its cost and one line of text. Cards grey out when you can't afford them and show a lock with the reason when they are locked. The cards are made from the `.tres` files in `data/`, so a new building file gets a card by itself (set its Category and Description in the Inspector).
+
+Each phase branch includes all the phases before it, so the build menu branch `claude/project-thread-22w79l` is the newest full game.
 
 ## Credits
 
@@ -86,7 +89,11 @@ Each phase branch includes all the phases before it, so `phase-7-kenney-design` 
 |---|---|
 | `project.godot` | Project settings, including the Input Map |
 | `main.tscn` | Main scene: ground, light, camera rig, grid, simulation, builder, HUD |
-| `hud.tscn` | Top bar, toolbar and win / game over panel |
+| `hud.tscn` | Top bar, bottom bar, build menu and win / game over panel |
+| `ui/build_menu.tscn`, `ui/build_card.tscn` | The slide-up build menu and one card |
+| `scripts/build_menu.gd`, `scripts/build_card.gd` | Tabs, slide animation, card states |
+| `scripts/building_catalog.gd` | Finds every building `.tres` file |
+| `scripts/building_icons.gd` | Renders the card pictures at startup |
 | `data/*.tres` | Building types (cost, capacity per level, colour). Edit them in the Inspector |
 | `scripts/camera_rig.gd` | Pan, zoom and rotate |
 | `scripts/city_grid.gd` | What stands on each cell, road connections |
