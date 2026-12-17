@@ -17,6 +17,10 @@ var occupants: int = 0
 ## finished university. Always graduates <= educated <= occupants.
 var educated: int = 0
 var graduates: int = 0
+## Homes only: how happy the residents are, 0 to 100 (see HappinessSystem).
+var happiness: float = 50.0
+## Homes only: true if a road on the way to work was jammed last month.
+var commute_jammed: bool = false
 ## True when the building touches a road on one of its 4 sides.
 var connected: bool = true:
 	set = _set_connected

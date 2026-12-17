@@ -22,6 +22,9 @@
 [ext_resource type="Script" path="res://scripts/save_game.gd" id="20_save"]
 [ext_resource type="Resource" path="res://data/avenue.tres" id="21_avenue"]
 [ext_resource type="Script" path="res://scripts/traffic.gd" id="22_traffic"]
+[ext_resource type="Script" path="res://scripts/happiness_system.gd" id="23_happiness"]
+[ext_resource type="Resource" path="res://config/happiness_config.tres" id="24_happiness_config"]
+[ext_resource type="Script" path="res://scripts/happiness_view.gd" id="25_happiness_view"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
 sky_top_color = Color(0.36, 0.56, 0.82, 1)
@@ -100,11 +103,16 @@ script = ExtResource("19_renderer")
 script = ExtResource("3_grid")
 renderer = NodePath("../CityRenderer")
 
-[node name="Simulation" type="Node" parent="." node_paths=PackedStringArray("grid", "sfx")]
+[node name="Simulation" type="Node" parent="." node_paths=PackedStringArray("grid", "sfx", "happiness")]
 script = ExtResource("4_sim")
 grid = NodePath("../CityGrid")
 sfx = NodePath("../Sfx")
+happiness = NodePath("HappinessSystem")
 city_hall_type = ExtResource("16_city_hall")
+
+[node name="HappinessSystem" type="Node" parent="Simulation"]
+script = ExtResource("23_happiness")
+config = ExtResource("24_happiness_config")
 
 [node name="Builder" type="Node3D" parent="." node_paths=PackedStringArray("grid", "simulation", "camera", "sfx")]
 script = ExtResource("5_builder")
@@ -129,15 +137,21 @@ script = ExtResource("22_traffic")
 simulation = NodePath("../Simulation")
 grid = NodePath("../CityGrid")
 
+[node name="HappinessView" type="Node" parent="." node_paths=PackedStringArray("simulation", "grid")]
+script = ExtResource("25_happiness_view")
+simulation = NodePath("../Simulation")
+grid = NodePath("../CityGrid")
+
 [node name="SaveGame" type="Node" parent="." node_paths=PackedStringArray("simulation", "grid", "builder")]
 script = ExtResource("20_save")
 simulation = NodePath("../Simulation")
 grid = NodePath("../CityGrid")
 builder = NodePath("../Builder")
 
-[node name="HUD" parent="." node_paths=PackedStringArray("simulation", "builder", "land_value_overlay", "save_game", "traffic") instance=ExtResource("11_hud")]
+[node name="HUD" parent="." node_paths=PackedStringArray("simulation", "builder", "land_value_overlay", "save_game", "traffic", "happiness_view") instance=ExtResource("11_hud")]
 simulation = NodePath("../Simulation")
 builder = NodePath("../Builder")
 land_value_overlay = NodePath("../Ground")
 save_game = NodePath("../SaveGame")
 traffic = NodePath("../Traffic")
+happiness_view = NodePath("../HappinessView")
