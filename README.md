@@ -3,6 +3,17 @@
 A small 3D city builder prototype made in **Godot 4.8** with statically typed GDScript.
 The full design is in [`docs/city-builder-prototype.md`](docs/city-builder-prototype.md).
 
+
+## Play it (Windows)
+
+**[Download City Builder for Windows](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-windows.zip)** (37 MB zip)
+
+1. Download the zip and unzip it.
+2. Double-click **CityBuilder.exe**. You don't need to install anything.
+3. If Windows says "Windows protected your PC", click **More info → Run anyway**.
+
+Controls: WASD to move, mouse wheel to zoom, Q/E to turn, 1 for roads, 2 for homes. Reach 1,000 people to win.
+
 ## How to open it
 
 1. Install Godot 4.8 (standard version, not .NET) from https://godotengine.org/download.
