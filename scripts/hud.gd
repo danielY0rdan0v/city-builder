@@ -9,6 +9,7 @@ extends CanvasLayer
 @export var land_value_overlay: LandValueOverlay
 @export var save_game: SaveGame
 @export var traffic: Traffic
+@export var happiness_view: HappinessView
 
 @onready var _money_label: Label = %MoneyLabel
 @onready var _population_label: Label = %PopulationLabel
@@ -28,6 +29,9 @@ extends CanvasLayer
 @onready var _info_label: Label = %InfoLabel
 @onready var _build_menu: BuildMenu = %BuildMenu
 @onready var _build_button: Button = %BuildButton
+@onready var _happiness_panel: HappinessPanel = %HappinessPanel
+@onready var _smiley: Smiley = %Smiley
+@onready var _city_happiness_label: Label = %CityHappinessLabel
 
 var _tool_buttons: Dictionary[Builder.Tool, Button] = {}
 var _money_pulse: Tween
@@ -47,6 +51,14 @@ func _ready() -> void:
 	for tool: Builder.Tool in _tool_buttons:
 		var button: Button = _tool_buttons[tool]
 		button.pressed.connect(_on_tool_button.bind(tool))
+
+	var happiness_button: Button = %HappinessButton
+	happiness_button.pressed.connect(happiness_view.toggle)
+	happiness_view.toggled.connect(happiness_button.set_pressed_no_signal)
+	_happiness_panel.setup(simulation)
+	builder.cell_clicked.connect(_on_cell_clicked)
+	simulation.happiness.city_happiness_changed.connect(_on_city_happiness_changed)
+	_on_city_happiness_changed(simulation.happiness.city_happiness)
 
 	_build_menu.setup(simulation, builder.sfx)
 	_build_button.pressed.connect(_build_menu.toggle)
@@ -78,6 +90,48 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
 		simulation.toggle_pause()
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("cancel") and _happiness_panel.is_open():
+		_happiness_panel.close()
+		get_viewport().set_input_as_handled()
+	elif OS.is_debug_build() and event is InputEventKey and event.is_pressed() and not event.is_echo():
+		_debug_key((event as InputEventKey).keycode)
+
+
+## Test keys (only when run from the editor), for the home in the inspect panel:
+## F6 prints its happiness breakdown, F7 sets its happiness to 20, F8 to 90.
+func _debug_key(keycode: Key) -> void:
+	if not _happiness_panel.is_open():
+		return
+	var home: Building = simulation.grid.get_building(_happiness_panel.home_cell)
+	if home == null:
+		return
+	match keycode:
+		KEY_F6:
+			print("Happiness %.1f at %s: %s" % [home.happiness, home.cell,
+				simulation.happiness.compute_breakdown(home.cell)])
+		KEY_F7:
+			home.happiness = 20.0
+		KEY_F8:
+			home.happiness = 90.0
+		_:
+			return
+	_happiness_panel.refresh()
+	get_viewport().set_input_as_handled()
+
+
+## Clicking a home with no tool picked opens its happiness panel; clicking
+## anything else closes it.
+func _on_cell_clicked(cell: Vector2i) -> void:
+	var building: Building = simulation.grid.get_building(cell)
+	if building != null and building.is_home():
+		_happiness_panel.show_home(cell)
+	else:
+		_happiness_panel.close()
+
+
+func _on_city_happiness_changed(value: float) -> void:
+	_smiley.mood = simulation.happiness.config.mood_for(value)
+	_city_happiness_label.text = str(roundi(value))
 
 
 func _on_tool_button(tool: Builder.Tool) -> void:
@@ -139,8 +193,8 @@ func _on_month_passed(stats: Dictionary) -> void:
 	_tween_bar(_factories_bar, stats.demand_factories)
 	_tween_bar(_offices_bar, stats.demand_offices)
 	var people: int = maxi(1, stats.population)
-	_info_label.text = "Jobs %d / %d    Attractiveness %d%%\nEducated %d%%    Graduates %d%%" % [
-		stats.filled_jobs, stats.factory_jobs + stats.office_jobs, roundi(stats.attractiveness * 100.0),
+	_info_label.text = "Jobs %d / %d    Happiness %d\nEducated %d%%    Graduates %d%%" % [
+		stats.filled_jobs, stats.factory_jobs + stats.office_jobs, roundi(stats.happiness),
 		roundi(100.0 * stats.educated / people), roundi(100.0 * stats.graduates / people)]
 	_info_label.text += "\nSafety %d%%    Traffic %d%%" % [roundi(stats.safety * 100.0), roundi(stats.traffic * 100.0)]
 	var change: int = stats.money_change

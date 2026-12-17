@@ -5,7 +5,8 @@ extends Node
 ## Project → Open User Data Folder in the editor shows where that is.
 
 const SAVE_PATH: String = "user://city_save.json"
-const FORMAT_VERSION: int = 1
+## 2 = homes also save their happiness. Version 1 saves still load (happiness 50).
+const FORMAT_VERSION: int = 2
 
 @export var simulation: Simulation
 @export var grid: CityGrid
@@ -31,7 +32,7 @@ func save_game(path: String = SAVE_PATH) -> bool:
 		return false
 	var buildings: Array[Dictionary] = []
 	for building: Building in grid.get_all_buildings():
-		buildings.append({
+		var entry: Dictionary = {
 			"type": String(building.type.id),
 			"x": building.cell.x,
 			"y": building.cell.y,
@@ -39,7 +40,10 @@ func save_game(path: String = SAVE_PATH) -> bool:
 			"occupants": building.occupants,
 			"educated": building.educated,
 			"graduates": building.graduates,
-		})
+		}
+		if building.is_home():
+			entry["happiness"] = building.happiness
+		buildings.append(entry)
 	var data: Dictionary = {
 		"version": FORMAT_VERSION,
 		"simulation": simulation.to_save_data(),
@@ -86,6 +90,9 @@ func load_game(path: String = SAVE_PATH) -> bool:
 		building.educated = int(entry.get("educated", 0))
 		building.graduates = int(entry.get("graduates", 0))
 		building.clamp_education()
+		if building.is_home():
+			# Version 1 saves have no happiness: those homes start at 50.
+			building.happiness = clampf(float(entry.get("happiness", 50.0)), 0.0, 100.0)
 	simulation.from_save_data(data.simulation)
 	var message: String = "City loaded."
 	if skipped > 0:

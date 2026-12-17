@@ -4,6 +4,8 @@ extends Node3D
 ## and ghost preview, checks the rules, charges money and places or removes things.
 
 signal tool_changed(tool: Tool)
+## Sent when the player left-clicks a cell with no tool picked (to inspect it).
+signal cell_clicked(cell: Vector2i)
 
 enum Tool { NONE, ROAD, HOME, FACTORY, OFFICE, BULLDOZE, PARK, SCHOOL, UNIVERSITY, CITY_HALL, POLICE, FIRE, AVENUE }
 
@@ -47,7 +49,7 @@ var _ghost_ok_material: StandardMaterial3D
 var _ghost_bad_material: StandardMaterial3D
 var _bulldoze_material: StandardMaterial3D
 var _cost_label: Label3D
-var _range_disc: MeshInstance3D
+var _reach: ReachOverlay
 
 
 func _ready() -> void:
@@ -62,18 +64,9 @@ func _ready() -> void:
 	_ghost_bad_material = _make_ghost_material(GHOST_BAD)
 	_bulldoze_material = _make_ghost_material(BULLDOZE_COLOR)
 
-	# A see-through disc that shows how far a school reaches.
-	_range_disc = MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = 1.0
-	disc.bottom_radius = 1.0
-	disc.height = 0.05
-	disc.radial_segments = 48
-	disc.material = _make_ghost_material(Color(1.0, 0.85, 0.4, 0.18))
-	_range_disc.mesh = disc
-	_range_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_range_disc.visible = false
-	add_child(_range_disc)
+	# A ring that shows how far a park, school, police or fire station reaches.
+	_reach = ReachOverlay.new()
+	add_child(_reach)
 
 	_cost_label = Label3D.new()
 	_cost_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -153,7 +146,10 @@ func _cancel() -> void:
 
 
 func _on_left_pressed() -> void:
-	if current_tool == Tool.NONE or not _hover_on_map:
+	if not _hover_on_map:
+		return
+	if current_tool == Tool.NONE:
+		cell_clicked.emit(_hover_cell)
 		return
 	if current_tool == Tool.ROAD or current_tool == Tool.AVENUE or current_tool == Tool.BULLDOZE:
 		# Roads (and bulldozing) can be dragged; the work happens on release.
@@ -333,11 +329,12 @@ func _update_preview() -> void:
 
 	var show_ghosts: bool = current_tool != Tool.NONE and (_hover_on_map or _dragging)
 	var tool_type: BuildingType = type_for_tool(current_tool)
-	_range_disc.visible = show_ghosts and tool_type != null and tool_type.service_radius > 0
-	if _range_disc.visible:
-		var radius: float = (tool_type.service_radius + 0.5) * grid.cell_size
-		_range_disc.scale = Vector3(radius, 1.0, radius)
-		_range_disc.position = grid.cell_to_world(_hover_cell) + Vector3(0.0, 0.1, 0.0)
+	var reach: int = simulation.get_reach_radius(tool_type) if tool_type != null and tool_type.kind != BuildingType.Kind.ROAD else 0
+	if show_ghosts and reach > 0:
+		# Same radius the simulation uses for cover, converted from cells to metres once.
+		_reach.show_at(grid.cell_to_world(_hover_cell), reach * grid.cell_size)
+	else:
+		_reach.hide_ring()
 	if not show_ghosts:
 		_hide_ghosts_from(0)
 		_cost_label.visible = false

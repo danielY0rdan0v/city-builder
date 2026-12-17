@@ -19,6 +19,8 @@ enum State { PLAYING, PAUSED, GAME_OVER, WON }
 
 @export var grid: CityGrid
 @export var sfx: Sfx
+## Works out every home's happiness each month (a child node of this one).
+@export var happiness: HappinessSystem
 
 @export_group("Balance")
 @export var starting_money: int = 20000
@@ -85,7 +87,6 @@ var filled_jobs: int = 0
 var demand_homes: float = 0.0
 var demand_factories: float = 0.0
 var demand_offices: float = 0.0
-var attractiveness: float = 1.0
 var state: State = State.PLAYING
 var speed: int = 1
 
@@ -104,8 +105,14 @@ var graduates: int = 0
 var safety: float = 1.0
 var has_city_hall: bool = false
 var rng := RandomNumberGenerator.new()
-var _police_cover: Dictionary[Vector2i, bool] = {}
-var _fire_cover: Dictionary[Vector2i, bool] = {}
+## Bit flags per cell: which of parks, schools, police and fire reach it.
+## One byte per cell keeps the monthly happiness loop fast.
+const COVER_PARK: int = 1
+const COVER_SCHOOL: int = 2
+const COVER_POLICE: int = 4
+const COVER_FIRE: int = 8
+var cover_bits := PackedByteArray()
+var _cover_dirty: bool = true
 var _announced_unlocks: Dictionary[StringName, bool] = {}
 
 ## Share of commuters who get to work without a traffic jam (1 = no jams).
@@ -206,6 +213,7 @@ func restart() -> void:
 
 
 func _on_grid_changed(_building: Building) -> void:
+	_cover_dirty = true
 	# Many cells can change in one frame (a long road), so work it out once, later.
 	if not _land_value_dirty:
 		_land_value_dirty = true
@@ -283,21 +291,28 @@ func run_month() -> void:
 		if _smoke_map[home.cell.y * size + home.cell.x] == 1:
 			_smoky_homes[home] = true
 
-	_police_cover = _coverage(city.government, BuildingType.Kind.POLICE)
-	_fire_cover = _coverage(city.government, BuildingType.Kind.FIRE)
+	_refresh_covers()
 	safety = _compute_safety(homes)
 
-	# 2. Demand. (Attractiveness first, because moving in uses it.)
+	# 2. Demand, then happiness (moving in uses it). Happiness uses last
+	# month's jobs and traffic jams, and this month's smoke, land value and cover.
 	_update_demand(city)
-	attractiveness = _compute_attractiveness(homes, factories, offices)
+	happiness.update_month(homes)
 
-	# 3. Moving in.
+	# 3. Moving in. Happy homes fill faster (x0.5 at happiness 0, x1.5 at 100).
 	if demand_homes > 0.0:
 		for home: Building in homes:
 			var free: int = home.free_space()
-			if home.connected and free > 0:
-				var arrivals: int = maxi(1, roundi(free * 0.25 * demand_homes * attractiveness))
+			# Nobody moves into a home people are leaving.
+			if home.connected and free > 0 and not happiness.is_unhappy(home.happiness):
+				var arrivals: int = maxi(1, roundi(free * 0.25 * demand_homes * happiness.growth_multiplier(home.happiness)))
 				home.occupants += mini(arrivals, free)
+	population = _sum_occupants(homes)
+
+	# 3b. Unhappy homes lose residents. An empty home stays and can fill up again.
+	for home: Building in homes:
+		if happiness.is_unhappy(home.happiness) and home.occupants > 0:
+			home.occupants = maxi(0, home.occupants - happiness.config.leave_per_month)
 	population = _sum_occupants(homes)
 
 	# 4. Moving out: the fullest homes lose 1 resident each, at most 5% of people.
@@ -390,33 +405,6 @@ func _update_demand(_city: Dictionary) -> void:
 	demand_offices = clampf((people * 0.4 - float(office_jobs)) / 40.0, -1.0, 1.0)
 
 
-## 0.4 + 0.12 × (share of homes without smoke) + 0.12 × (share of buildings with a road)
-## + 0.12 × (average land value of homes) + 0.12 × safety + 0.12 × traffic score.
-func _compute_attractiveness(homes: Array[Building], factories: Array[Building], offices: Array[Building]) -> float:
-	# One pass over the homes (the biggest list) does three of the four shares.
-	var clean: int = 0
-	var connected_count: int = 0
-	var land_total: float = 0.0
-	var size: int = grid.grid_size
-	for home: Building in homes:
-		if not _smoky_homes.has(home):
-			clean += 1
-		if home.connected:
-			connected_count += 1
-		land_total += land_value[home.cell.y * size + home.cell.x]
-	for building: Building in factories:
-		if building.connected:
-			connected_count += 1
-	for building: Building in offices:
-		if building.connected:
-			connected_count += 1
-	var building_count: int = homes.size() + factories.size() + offices.size()
-	var clean_share: float = float(clean) / homes.size() if not homes.is_empty() else 1.0
-	var connected_share: float = float(connected_count) / building_count if building_count > 0 else 1.0
-	var average_land_value: float = land_total / homes.size() if not homes.is_empty() else 0.5
-	return 0.4 + 0.12 * (clean_share + connected_share + average_land_value + safety + traffic_score)
-
-
 func has_smoke(cell: Vector2i) -> bool:
 	if _land_value_dirty or _smoke_map.is_empty():
 		_recompute_land_value()
@@ -495,6 +483,8 @@ func can_level_up(building: Building) -> bool:
 		return false
 	if building.is_home() and building.level == 2 and get_land_value(building.cell) < land_value_for_level_3:
 		return false
+	if building.is_home() and building.level == 2 and not happiness.can_reach_level3(building.happiness):
+		return false
 	return true
 
 
@@ -526,14 +516,14 @@ func from_save_data(data: Dictionary) -> void:
 			_timer.start(month_length / speed)
 	var city: Dictionary = _count()
 	_update_demand(city)
-	_police_cover = _coverage(city.government, BuildingType.Kind.POLICE)
-	_fire_cover = _coverage(city.government, BuildingType.Kind.FIRE)
+	_refresh_covers()
 	educated = 0
 	graduates = 0
 	for home: Building in city.homes:
 		educated += home.educated
 		graduates += home.graduates
 	_recompute_land_value()
+	happiness.recompute_city(city.homes)
 	_emit_stats(0)
 	money_changed.emit(money)
 	time_state_changed.emit(is_paused(), speed)
@@ -606,9 +596,11 @@ func _compute_traffic(homes: Array[Building], factories: Array[Building], office
 
 	var start_cells := PackedInt32Array()
 	var start_people := PackedInt32Array()
+	var start_homes: Array[Building] = []
 	var commuters: int = 0
 	var stranded: int = 0
 	for home: Building in homes:
+		home.commute_jammed = false
 		if home.occupants == 0 or not home.connected:
 			continue
 		commuters += home.occupants
@@ -623,6 +615,7 @@ func _compute_traffic(homes: Array[Building], factories: Array[Building], office
 		passing[best] += home.occupants
 		start_cells.append(best)
 		start_people.append(home.occupants)
+		start_homes.append(home)
 
 	for i: int in range(order.size() - 1, -1, -1):
 		var index: int = order[i]
@@ -644,6 +637,8 @@ func _compute_traffic(homes: Array[Building], factories: Array[Building], office
 	for i: int in start_cells.size():
 		if worst[start_cells[i]] > jam_threshold:
 			jammed += start_people[i]
+			# Remembered for happiness: this home's way to work was jammed.
+			start_homes[i].commute_jammed = true
 	traffic_score = 1.0 - float(jammed) / commuters if commuters > 0 else 1.0
 	traffic_dist = dist
 	traffic_next = next_cell
@@ -680,28 +675,99 @@ func _city_has(kind: BuildingType.Kind) -> bool:
 
 
 func is_covered_by_police(cell: Vector2i) -> bool:
-	return _police_cover.has(cell)
+	return is_covered(cell, BuildingType.Kind.POLICE)
 
 
 func is_covered_by_fire(cell: Vector2i) -> bool:
-	return _fire_cover.has(cell)
+	return is_covered(cell, BuildingType.Kind.FIRE)
 
 
-## All cells within range of a connected station of this kind.
-func _coverage(government: Array[Building], kind: BuildingType.Kind) -> Dictionary[Vector2i, bool]:
-	var covered: Dictionary[Vector2i, bool] = {}
-	has_city_hall = false
-	for building: Building in government:
-		if building.type.kind == BuildingType.Kind.CITY_HALL:
-			has_city_hall = true
-		if building.type.kind != kind or not building.connected:
-			continue
-		var radius: int = building.type.service_radius
-		for dx: int in range(-radius, radius + 1):
-			for dy: int in range(-radius, radius + 1):
-				if dx * dx + dy * dy <= radius * radius:
-					covered[building.cell + Vector2i(dx, dy)] = true
-	return covered
+# --- Reach and cover (one rule for parks, schools, police and fire) ----------
+
+## How far a building reaches, in cells. Parks use park_radius; services use
+## their type's service_radius (0 = the whole city). The placement ring uses
+## this too, so the ring always matches the real cover.
+func get_reach_radius(type: BuildingType) -> int:
+	if type.kind == BuildingType.Kind.PARK:
+		return park_radius
+	return type.service_radius
+
+
+## The one reach rule: a cell is reached when its centre is within `radius`
+## cells of the building's centre.
+static func in_reach(offset: Vector2i, radius: int) -> bool:
+	return offset.x * offset.x + offset.y * offset.y <= radius * radius
+
+
+## Is this cell reached by a park, school, police or fire station?
+func is_covered(cell: Vector2i, kind: BuildingType.Kind) -> bool:
+	if _cover_dirty:
+		_refresh_covers()
+	if not grid.is_in_bounds(cell):
+		return false
+	return cover_bits[cell.y * grid.grid_size + cell.x] & cover_bit(kind) != 0
+
+
+static func cover_bit(kind: BuildingType.Kind) -> int:
+	match kind:
+		BuildingType.Kind.PARK:
+			return COVER_PARK
+		BuildingType.Kind.SCHOOL:
+			return COVER_SCHOOL
+		BuildingType.Kind.POLICE:
+			return COVER_POLICE
+		BuildingType.Kind.FIRE:
+			return COVER_FIRE
+	return 0
+
+
+## Up-to-date cover flags for every cell (see cover_bits).
+func get_cover_bits() -> PackedByteArray:
+	if _cover_dirty:
+		_refresh_covers()
+	return cover_bits
+
+
+## Up-to-date smoke map: 1 where a factory's smoke reaches, else 0.
+func get_smoke_map() -> PackedByteArray:
+	if _land_value_dirty or _smoke_map.is_empty():
+		_recompute_land_value()
+	return _smoke_map
+
+
+## Works out which cells parks, schools, police and fire stations reach.
+## Parks need no road; schools and stations only work while they touch a road.
+func _refresh_covers() -> void:
+	_cover_dirty = false
+	has_city_hall = grid.count_of_kind(BuildingType.Kind.CITY_HALL) > 0
+	var size: int = grid.grid_size
+	var bits := PackedByteArray()
+	bits.resize(size * size)
+	for kind: BuildingType.Kind in [BuildingType.Kind.PARK, BuildingType.Kind.SCHOOL,
+			BuildingType.Kind.POLICE, BuildingType.Kind.FIRE]:
+		var bit: int = cover_bit(kind)
+		for building: Building in grid.buildings_of_kind(kind):
+			if kind != BuildingType.Kind.PARK and not building.connected:
+				continue
+			var radius: int = get_reach_radius(building.type)
+			if radius <= 0:
+				# Reaches the whole city.
+				for i: int in bits.size():
+					bits[i] |= bit
+				continue
+			for dx: int in range(-radius, radius + 1):
+				for dy: int in range(-radius, radius + 1):
+					var cell: Vector2i = building.cell + Vector2i(dx, dy)
+					if in_reach(Vector2i(dx, dy), radius) and grid.is_in_bounds(cell):
+						bits[cell.y * size + cell.x] |= bit
+	cover_bits = bits
+
+
+## Share of residents without a job last month, 0 to 1 (0 when nobody lives here).
+func unemployment_rate() -> float:
+	if population <= 0:
+		return 0.0
+	return clampf(1.0 - float(filled_jobs) / population, 0.0, 1.0)
 
 
 func _compute_safety(homes: Array[Building]) -> float:
@@ -709,7 +775,7 @@ func _compute_safety(homes: Array[Building]) -> float:
 		return 1.0
 	var safe: int = 0
 	for home: Building in homes:
-		if _police_cover.has(home.cell):
+		if is_covered(home.cell, BuildingType.Kind.POLICE):
 			safe += 1
 	return float(safe) / homes.size()
 
@@ -718,7 +784,7 @@ func _start_fires(homes: Array[Building], factories: Array[Building], offices: A
 	if population < services_needed_from_population:
 		return
 	for building: Building in _join(homes, factories, offices):
-		if building.level < 2 or _fire_cover.has(building.cell):
+		if building.level < 2 or is_covered(building.cell, BuildingType.Kind.FIRE):
 			continue
 		if rng.randf() < fire_chance:
 			city_event.emit("A fire destroyed a %s. Build a fire station nearby!" % building.type.display_name.to_lower())
@@ -742,13 +808,13 @@ func graduate_share() -> float:
 
 ## Homes a service building reaches: within its radius, or the whole city if the radius is 0.
 func homes_served_by(service: Building, homes: Array[Building]) -> Array[Building]:
-	var radius: int = service.type.service_radius
+	var radius: int = get_reach_radius(service.type)
 	if radius <= 0:
 		return homes
 	var result: Array[Building] = []
 	for dx: int in range(-radius, radius + 1):
 		for dy: int in range(-radius, radius + 1):
-			if dx * dx + dy * dy > radius * radius:
+			if not in_reach(Vector2i(dx, dy), radius):
 				continue
 			var other: Building = grid.get_building(service.cell + Vector2i(dx, dy))
 			if other != null and other.is_home():
@@ -826,7 +892,7 @@ func _emit_stats(money_change: int, income: int = 0, upkeep: int = 0, level_ups:
 		"demand_homes": demand_homes,
 		"demand_factories": demand_factories,
 		"demand_offices": demand_offices,
-		"attractiveness": attractiveness,
+		"happiness": happiness.city_happiness,
 		"level_ups": level_ups,
 		"months_in_debt": _months_in_debt,
 		"educated": educated,
