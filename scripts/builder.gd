@@ -5,7 +5,7 @@ extends Node3D
 
 signal tool_changed(tool: Tool)
 
-enum Tool { NONE, ROAD, HOME, FACTORY, OFFICE, BULLDOZE, PARK, SCHOOL, UNIVERSITY, CITY_HALL, POLICE, FIRE }
+enum Tool { NONE, ROAD, HOME, FACTORY, OFFICE, BULLDOZE, PARK, SCHOOL, UNIVERSITY, CITY_HALL, POLICE, FIRE, AVENUE }
 
 @export var grid: CityGrid
 @export var simulation: Simulation
@@ -14,6 +14,8 @@ enum Tool { NONE, ROAD, HOME, FACTORY, OFFICE, BULLDOZE, PARK, SCHOOL, UNIVERSIT
 
 @export_group("Building types")
 @export var road_type: BuildingType
+## A wide road that carries 4 times more traffic. Dragging it over a road upgrades it.
+@export var avenue_type: BuildingType
 @export var home_type: BuildingType
 @export var factory_type: BuildingType
 @export var office_type: BuildingType
@@ -118,6 +120,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		set_tool(Tool.POLICE)
 	elif event.is_action_pressed("tool_fire"):
 		set_tool(Tool.FIRE)
+	elif event.is_action_pressed("tool_avenue"):
+		set_tool(Tool.AVENUE)
 	elif event.is_action_pressed("cancel"):
 		_cancel()
 	elif event is InputEventMouseButton:
@@ -151,7 +155,7 @@ func _cancel() -> void:
 func _on_left_pressed() -> void:
 	if current_tool == Tool.NONE or not _hover_on_map:
 		return
-	if current_tool == Tool.ROAD or current_tool == Tool.BULLDOZE:
+	if current_tool == Tool.ROAD or current_tool == Tool.AVENUE or current_tool == Tool.BULLDOZE:
 		# Roads (and bulldozing) can be dragged; the work happens on release.
 		_dragging = true
 		_drag_start = _hover_cell
@@ -212,6 +216,20 @@ func _evaluate(cells: Array[Vector2i]) -> Dictionary:
 			result.cost = acting.size() * road_type.cost
 			if acting.is_empty():
 				result.reason = "Taken"
+		Tool.AVENUE:
+			# Empty cells get a new avenue; small roads are upgraded for the difference.
+			var cost: int = 0
+			for cell: Vector2i in cells:
+				var existing: Building = grid.get_building(cell)
+				if grid.is_free(cell):
+					acting.append(cell)
+					cost += avenue_type.cost
+				elif existing != null and existing.type == road_type:
+					acting.append(cell)
+					cost += avenue_type.cost - road_type.cost
+			result.cost = cost
+			if acting.is_empty():
+				result.reason = "Taken"
 		Tool.HOME, Tool.FACTORY, Tool.OFFICE, Tool.PARK, Tool.SCHOOL, Tool.UNIVERSITY, \
 				Tool.CITY_HALL, Tool.POLICE, Tool.FIRE:
 			var cell: Vector2i = cells[0]
@@ -257,6 +275,8 @@ func _apply(cells: Array[Vector2i]) -> void:
 			return
 		var type: BuildingType = type_for_tool(current_tool)
 		for cell: Vector2i in acting:
+			if not grid.is_free(cell):
+				grid.remove(cell)  # Upgrading a road to an avenue.
 			grid.place(type, cell)
 	if sfx != null:
 		sfx.play_thunk()
@@ -277,6 +297,8 @@ func type_for_tool(tool: Tool) -> BuildingType:
 	match tool:
 		Tool.ROAD:
 			return road_type
+		Tool.AVENUE:
+			return avenue_type
 		Tool.HOME:
 			return home_type
 		Tool.FACTORY:
@@ -359,7 +381,7 @@ func _ghost_height(cell: Vector2i) -> float:
 	if current_tool == Tool.BULLDOZE:
 		var building: Building = grid.get_building(cell)
 		return (building.target_height() if building != null else 0.2) + 0.3
-	if current_tool == Tool.ROAD:
+	if current_tool == Tool.ROAD or current_tool == Tool.AVENUE:
 		return Building.ROAD_HEIGHT + 0.08
 	if current_tool == Tool.PARK:
 		return 1.0

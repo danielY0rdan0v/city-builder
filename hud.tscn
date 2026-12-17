@@ -168,7 +168,7 @@ show_percentage = false
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.8, 0.85, 0.9, 1)
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 12
 text = ""
 vertical_alignment = 1
 
@@ -252,6 +252,15 @@ focus_mode = 0
 toggle_mode = true
 tooltip_text = "$10 per cell"
 text = "1 Road"
+
+[node name="AvenueButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(76, 40)
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+tooltip_text = "$30 per cell. Carries 4 times more traffic. Drag over a road to upgrade it"
+text = "R Avenue"
 
 [node name="HomeButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
 unique_name_in_owner = true
@@ -351,6 +360,15 @@ focus_mode = 0
 toggle_mode = true
 tooltip_text = "Show land value on the map"
 text = "L Land value"
+
+[node name="TrafficButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(76, 40)
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+tooltip_text = "Show how busy the roads are"
+text = "T Traffic"
 
 [node name="HintLabel" type="Label" parent="Root"]
 layout_mode = 1

@@ -40,6 +40,12 @@ var height_scale: float = 1.0:
 		height_scale = value
 		_refresh()
 
+## If its alpha is above 0, the main colour is replaced (used by the traffic view).
+var tint_override: Color = Color(0, 0, 0, 0):
+	set(value):
+		tint_override = value
+		_refresh()
+
 var _level_tween: Tween
 
 

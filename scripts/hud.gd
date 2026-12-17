@@ -8,6 +8,7 @@ extends CanvasLayer
 @export var builder: Builder
 @export var land_value_overlay: LandValueOverlay
 @export var save_game: SaveGame
+@export var traffic: Traffic
 
 @onready var _money_label: Label = %MoneyLabel
 @onready var _population_label: Label = %PopulationLabel
@@ -34,6 +35,7 @@ var _shown_money: int = 0
 func _ready() -> void:
 	_tool_buttons = {
 		Builder.Tool.ROAD: %RoadButton,
+		Builder.Tool.AVENUE: %AvenueButton,
 		Builder.Tool.HOME: %HomeButton,
 		Builder.Tool.FACTORY: %FactoryButton,
 		Builder.Tool.OFFICE: %OfficeButton,
@@ -48,6 +50,9 @@ func _ready() -> void:
 	var land_value_button: Button = %LandValueButton
 	land_value_button.pressed.connect(land_value_overlay.toggle)
 	land_value_overlay.toggled.connect(land_value_button.set_pressed_no_signal)
+	var traffic_button: Button = %TrafficButton
+	traffic_button.pressed.connect(traffic.toggle)
+	traffic.toggled.connect(traffic_button.set_pressed_no_signal)
 	for tool: Builder.Tool in _tool_buttons:
 		var button: Button = _tool_buttons[tool]
 		button.pressed.connect(_on_tool_button.bind(tool))
@@ -138,7 +143,7 @@ func _on_month_passed(stats: Dictionary) -> void:
 	_info_label.text = "Jobs %d / %d    Attractiveness %d%%\nEducated %d%%    Graduates %d%%" % [
 		stats.filled_jobs, stats.factory_jobs + stats.office_jobs, roundi(stats.attractiveness * 100.0),
 		roundi(100.0 * stats.educated / people), roundi(100.0 * stats.graduates / people)]
-	_info_label.text += "    Safety %d%%" % roundi(stats.safety * 100.0)
+	_info_label.text += "\nSafety %d%%    Traffic %d%%" % [roundi(stats.safety * 100.0), roundi(stats.traffic * 100.0)]
 	_update_locked_buttons()
 	var change: int = stats.money_change
 	if change != 0:

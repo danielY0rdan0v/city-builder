@@ -10,6 +10,8 @@ signal game_over()
 signal game_won()
 ## Sent whenever land value changes. One value (0 to 1) per cell, row by row.
 signal land_value_changed(values: PackedFloat32Array)
+## Sent once a month after traffic is worked out.
+signal traffic_changed()
 ## Short news for the player, for example "A fire destroyed a home".
 signal city_event(text: String)
 
@@ -70,6 +72,10 @@ enum State { PLAYING, PAUSED, GAME_OVER, WON }
 ## Gets an "unlocked!" message when the city is big enough.
 @export var city_hall_type: BuildingType
 
+@export_group("Traffic")
+## A road counts as jammed when its traffic is above this share of its capacity.
+@export var jam_threshold: float = 1.0
+
 var money: int = 0
 var month: int = 1
 var population: int = 0
@@ -101,6 +107,16 @@ var rng := RandomNumberGenerator.new()
 var _police_cover: Dictionary[Vector2i, bool] = {}
 var _fire_cover: Dictionary[Vector2i, bool] = {}
 var _announced_unlocks: Dictionary[StringName, bool] = {}
+
+## Share of commuters who get to work without a traffic jam (1 = no jams).
+var traffic_score: float = 1.0
+## Per cell (index = y * grid_size + x), worked out every month:
+## traffic_load = commuters passing, traffic_dist = road steps to the nearest
+## workplace (-1 = no road or no way to work), traffic_next = the next road cell
+## on the way to work (-1 = arrived).
+var traffic_load := PackedFloat32Array()
+var traffic_dist := PackedInt32Array()
+var traffic_next := PackedInt32Array()
 var _timer: Timer
 
 
@@ -301,6 +317,9 @@ func run_month() -> void:
 	# 5. Jobs.
 	filled_jobs = _assign_jobs(homes, factories, offices)
 
+	# 5c. Traffic: everyone drives to the nearest job along the roads.
+	_compute_traffic(homes, factories, offices)
+
 	# 6. Money. Homes without a road keep their people but pay no tax.
 	# People on valuable land pay more: from 75% (land value 0) to 125% (land value 1).
 	var resident_tax: float = 0.0
@@ -371,8 +390,8 @@ func _update_demand(_city: Dictionary) -> void:
 	demand_offices = clampf((people * 0.4 - float(office_jobs)) / 40.0, -1.0, 1.0)
 
 
-## 0.4 + 0.15 × (share of homes without smoke) + 0.15 × (share of buildings with a road)
-## + 0.15 × (average land value of homes) + 0.15 × safety.
+## 0.4 + 0.12 × (share of homes without smoke) + 0.12 × (share of buildings with a road)
+## + 0.12 × (average land value of homes) + 0.12 × safety + 0.12 × traffic score.
 func _compute_attractiveness(homes: Array[Building], factories: Array[Building], offices: Array[Building]) -> float:
 	# One pass over the homes (the biggest list) does three of the four shares.
 	var clean: int = 0
@@ -395,7 +414,7 @@ func _compute_attractiveness(homes: Array[Building], factories: Array[Building],
 	var clean_share: float = float(clean) / homes.size() if not homes.is_empty() else 1.0
 	var connected_share: float = float(connected_count) / building_count if building_count > 0 else 1.0
 	var average_land_value: float = land_total / homes.size() if not homes.is_empty() else 0.5
-	return 0.4 + 0.15 * (clean_share + connected_share + average_land_value + safety)
+	return 0.4 + 0.12 * (clean_share + connected_share + average_land_value + safety + traffic_score)
 
 
 func has_smoke(cell: Vector2i) -> bool:
@@ -518,6 +537,124 @@ func from_save_data(data: Dictionary) -> void:
 	_emit_stats(0)
 	money_changed.emit(money)
 	time_state_changed.emit(is_paused(), speed)
+
+
+# --- Traffic ----------------------------------------------------------------
+
+## How busy a road cell is: 0 = empty, 1 = full, above 1 = jammed.
+func congestion_at(index: int) -> float:
+	if traffic_load.is_empty() or grid.road_capacity[index] == 0:
+		return 0.0
+	return traffic_load[index] / grid.road_capacity[index]
+
+
+## 1. A search ("breadth-first search") spreads out along the roads from every
+##    workplace with workers, so each road cell learns the shortest way to a job.
+## 2. Each home puts its residents on its own road cell.
+## 3. Going from the furthest cells back to the workplaces, each cell passes its
+##    commuters on to the next cell. That gives the traffic on every road.
+## 4. A home's commute is jammed if any road on its way is over capacity.
+func _compute_traffic(homes: Array[Building], factories: Array[Building], offices: Array[Building]) -> void:
+	# Local copies are faster to work with in GDScript; they are stored at the end.
+	var size: int = grid.grid_size
+	var cell_count: int = size * size
+	var capacity: PackedInt32Array = grid.road_capacity
+	var dist := PackedInt32Array()
+	dist.resize(cell_count)
+	dist.fill(-1)
+	var next_cell := PackedInt32Array()
+	next_cell.resize(cell_count)
+	next_cell.fill(-1)
+	var passing := PackedFloat32Array()
+	passing.resize(cell_count)
+	var order := PackedInt32Array()
+	var neighbors := PackedInt32Array([0, 0, 0, 0])
+
+	for group: Array[Building] in [factories, offices]:
+		for workplace: Building in group:
+			if not workplace.connected or workplace.occupants == 0:
+				continue
+			_fill_neighbors(neighbors, workplace.cell.y * size + workplace.cell.x, size)
+			for index: int in neighbors:
+				if index >= 0 and capacity[index] > 0 and dist[index] == -1:
+					dist[index] = 0
+					order.append(index)
+
+	var head: int = 0
+	while head < order.size():
+		var current: int = order[head]
+		head += 1
+		var x: int = current % size
+		var d: int = dist[current] + 1
+		# Right, left, down, up, without wrapping around the map edges.
+		if x < size - 1 and capacity[current + 1] > 0 and dist[current + 1] == -1:
+			dist[current + 1] = d
+			next_cell[current + 1] = current
+			order.append(current + 1)
+		if x > 0 and capacity[current - 1] > 0 and dist[current - 1] == -1:
+			dist[current - 1] = d
+			next_cell[current - 1] = current
+			order.append(current - 1)
+		if current + size < cell_count and capacity[current + size] > 0 and dist[current + size] == -1:
+			dist[current + size] = d
+			next_cell[current + size] = current
+			order.append(current + size)
+		if current - size >= 0 and capacity[current - size] > 0 and dist[current - size] == -1:
+			dist[current - size] = d
+			next_cell[current - size] = current
+			order.append(current - size)
+
+	var start_cells := PackedInt32Array()
+	var start_people := PackedInt32Array()
+	var commuters: int = 0
+	var stranded: int = 0
+	for home: Building in homes:
+		if home.occupants == 0 or not home.connected:
+			continue
+		commuters += home.occupants
+		var best: int = -1
+		_fill_neighbors(neighbors, home.cell.y * size + home.cell.x, size)
+		for index: int in neighbors:
+			if index >= 0 and dist[index] >= 0 and (best == -1 or dist[index] < dist[best]):
+				best = index
+		if best == -1:
+			stranded += home.occupants
+			continue
+		passing[best] += home.occupants
+		start_cells.append(best)
+		start_people.append(home.occupants)
+
+	for i: int in range(order.size() - 1, -1, -1):
+		var index: int = order[i]
+		if next_cell[index] >= 0:
+			passing[next_cell[index]] += passing[index]
+
+	# Worst congestion on the way to work, starting from each road cell.
+	var worst := PackedFloat32Array()
+	worst.resize(cell_count)
+	for index: int in order:
+		var here: float = passing[index] / capacity[index]
+		var after: int = next_cell[index]
+		worst[index] = maxf(here, worst[after]) if after >= 0 else here
+
+	var jammed: int = stranded
+	for i: int in start_cells.size():
+		if worst[start_cells[i]] > jam_threshold:
+			jammed += start_people[i]
+	traffic_score = 1.0 - float(jammed) / commuters if commuters > 0 else 1.0
+	traffic_dist = dist
+	traffic_next = next_cell
+	traffic_load = passing
+	traffic_changed.emit()
+
+
+## Writes the grid indexes of the 4 cells around `index` into `out` (-1 = off the map).
+func _fill_neighbors(out: PackedInt32Array, index: int, size: int) -> void:
+	var x: int = index % size
+	out[0] = index + 1 if x < size - 1 else -1
+	out[1] = index - 1 if x > 0 else -1
+	out[2] = index + size if index + size < size * size else -1
+	out[3] = index - size if index - size >= 0 else -1
 
 
 # --- Government -------------------------------------------------------------
@@ -692,5 +829,6 @@ func _emit_stats(money_change: int, income: int = 0, upkeep: int = 0, level_ups:
 		"educated": educated,
 		"graduates": graduates,
 		"safety": safety,
+		"traffic": traffic_score,
 		"has_city_hall": has_city_hall,
 	})

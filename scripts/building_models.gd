@@ -53,6 +53,11 @@ static func parts_for(type: BuildingType, level: int, seed_value: int) -> Array[
 	match type.kind:
 		BuildingType.Kind.ROAD:
 			p.append(body(Vector3(4.0, 0.12, 4.0)))
+			if type.traffic_capacity > 300:
+				# Avenue: a green strip down the middle, turned along the road by the renderer.
+				p.append(box(Vector3(0.5, 0.18, 4.0), Color(0.35, 0.6, 0.3), 0.0, 0.0, 0.0))
+				p.append(box(Vector3(0.08, 0.13, 4.0), WHITE, 1.0, 0.0, 0.0))
+				p.append(box(Vector3(0.08, 0.13, 4.0), WHITE, -1.0, 0.0, 0.0))
 		BuildingType.Kind.HOME:
 			match level:
 				1:

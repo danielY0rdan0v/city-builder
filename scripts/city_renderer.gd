@@ -53,6 +53,8 @@ func update_building(building: Building) -> void:
 	var base := Transform3D(base_basis, building.position)
 	var tint: Color = building.type.color if building.connected or not building.type.needs_road \
 		else building.type.color.lerp(Color(0.25, 0.25, 0.25), 0.65)
+	if building.tint_override.a > 0.0:
+		tint = building.tint_override
 	for i: int in building.parts.size():
 		var part: Dictionary = building.parts[i]
 		var shape: int = part.shape

@@ -21,6 +21,8 @@ enum Kind { ROAD, HOME, FACTORY, OFFICE, PARK, SCHOOL, UNIVERSITY, CITY_HALL, PO
 @export var needs_road: bool = true
 ## For service buildings: how many cells around it they reach. 0 = the whole city.
 @export var service_radius: int = 0
+## Roads only: how many commuters per month one cell carries before it jams.
+@export var traffic_capacity: int = 0
 ## Box height in building levels (1 level = 3 m). Used for buildings that don't level up.
 @export var height_levels: float = 1.0
 

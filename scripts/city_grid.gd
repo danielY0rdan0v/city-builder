@@ -22,12 +22,26 @@ var total_upkeep: int = 0
 ## The same buildings sorted by kind, so the simulation never has to search.
 ## Index = BuildingType.Kind. Read only: change the city with place() and remove().
 var _by_kind: Array[Array] = []
+## Commuters per month each cell can carry: 0 = no road. Index = y * grid_size + x.
+var road_capacity := PackedInt32Array()
 
 
 func _init() -> void:
 	for kind: int in BuildingType.Kind.size():
 		var list: Array[Building] = []
 		_by_kind.append(list)
+
+
+func _ready() -> void:
+	road_capacity.resize(grid_size * grid_size)
+
+
+func cell_index(cell: Vector2i) -> int:
+	return cell.y * grid_size + cell.x
+
+
+func index_to_cell(index: int) -> Vector2i:
+	return Vector2i(index % grid_size, index / grid_size)
 
 
 ## Every building of one kind. Don't change the array you get back.
@@ -88,6 +102,8 @@ func place(type: BuildingType, cell: Vector2i, play_pop: bool = true) -> Buildin
 	buildings[cell] = building
 	_by_kind[type.kind].append(building)
 	total_upkeep += type.upkeep
+	if building.is_road():
+		road_capacity[cell_index(cell)] = maxi(1, type.traffic_capacity)
 	add_child(building)
 	building.show_in_world(play_pop)
 	if building.is_road():
@@ -105,6 +121,8 @@ func remove(cell: Vector2i) -> void:
 	buildings.erase(cell)
 	_by_kind[building.type.kind].erase(building)
 	total_upkeep -= building.type.upkeep
+	if building.is_road():
+		road_capacity[cell_index(cell)] = 0
 	building.hide_from_world()
 	if building.is_road():
 		_refresh_neighbors(cell)
@@ -122,6 +140,7 @@ func clear() -> void:
 	for list: Array in _by_kind:
 		list.clear()
 	total_upkeep = 0
+	road_capacity.fill(0)
 
 
 ## Angle that turns a model's front towards a neighbouring road (or a random side).
