@@ -138,8 +138,48 @@ static func parts_for(type: BuildingType, level: int, seed_value: int, road_mask
 			p.append(box(Vector3(1.2, 0.3, 1.2), WHITE, -1.1, 6.5, -1.0))
 		BuildingType.Kind.POWER:
 			p.append_array(_power_parts(type))
+		BuildingType.Kind.WATER:
+			p.append_array(_water_parts(type))
+		BuildingType.Kind.PIPE:
+			# Only drawn on the build menu card: a short length of pipe.
+			p.append(box(Vector3(3.6, 0.7, 0.7), Color(0.12, 0.3, 0.6), 0.0, 0.0))
+			for x: float in [-1.6, 1.6]:
+				p.append(box(Vector3(0.3, 0.9, 0.9), Color(0.2, 0.42, 0.75), x, -0.1))
 		_:
 			p.append(body(Vector3(3.0, 3.0, 3.0)))
+	return p
+
+
+## Water pump, sewage outlet and treatment plant, made of simple shapes.
+static func _water_parts(type: BuildingType) -> Array[Dictionary]:
+	var p: Array[Dictionary] = []
+	const CONCRETE := Color(0.62, 0.62, 0.6)
+	const WATER_BLUE := Color(0.25, 0.5, 0.8)
+	if type.water_output > 0:
+		# Pump (2 x 2 cells): pump house, a blue tank and a pipe to the front.
+		p.append(box(Vector3(7.6, 0.2, 7.6), CONCRETE))
+		p.append(body(Vector3(4.0, 3.0, 3.4), -1.4, 0.2, -1.6))
+		p.append(roof(Vector3(4.2, 1.0, 3.6), ROOF_GREY, 3.2))
+		p.append(cylinder(2.6, 3.6, WATER_BLUE, 2.0, 0.2, -1.8))
+		p.append(cylinder(2.8, 0.25, METAL, 2.0, 3.8, -1.8))
+		p.append(box(Vector3(0.6, 0.6, 4.2), WATER_BLUE, 2.0, 0.2, 1.6))
+		p.append(box(Vector3(0.6, 0.6, 3.2), WATER_BLUE, -1.4, 0.2, 2.0))
+	elif type.is_multi_cell():
+		# Treatment plant (3 x 3 cells): two settling tanks and a control house.
+		p.append(box(Vector3(11.6, 0.2, 11.6), CONCRETE))
+		for x: float in [-2.8, 2.8]:
+			p.append(cylinder(4.6, 1.4, CONCRETE, x, 0.2, -2.6))
+			p.append(cylinder(4.0, 0.05, Color(0.35, 0.6, 0.55), x, 1.55, -2.6))
+			p.append(box(Vector3(0.2, 0.3, 4.2), METAL, x, 1.6, -2.6))
+		p.append(body(Vector3(5.0, 3.2, 3.2), -2.2, 0.2, 3.4))
+		p.append(roof(Vector3(5.2, 1.0, 3.4), ROOF_GREY, 3.4))
+		p.append(cylinder(2.2, 2.6, Color(0.8, 0.82, 0.8), 3.0, 0.2, 3.4))
+	else:
+		# Sewage outlet (1 cell): a low concrete block with a dark pipe mouth.
+		p.append(body(Vector3(3.0, 0.7, 3.0), 0.0, 0.0, -0.2))
+		p.append(box(Vector3(1.4, 1.2, 0.5), CONCRETE, 0.0, 0.0, 1.4))
+		p.append(cylinder(0.9, 0.5, Color(0.12, 0.1, 0.08), 0.0, 0.35, 1.5))
+		p.append(box(Vector3(0.3, 0.9, 0.3), METAL, -1.0, 0.7, -1.0))
 	return p
 
 

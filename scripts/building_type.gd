@@ -4,7 +4,7 @@ extends Resource
 ## .tres file in res://data/, so you can change costs, sizes and colours in the
 ## Inspector without touching code.
 
-enum Kind { ROAD, HOME, FACTORY, OFFICE, PARK, SCHOOL, UNIVERSITY, CITY_HALL, POLICE, FIRE, POWER }
+enum Kind { ROAD, HOME, FACTORY, OFFICE, PARK, SCHOOL, UNIVERSITY, CITY_HALL, POLICE, FIRE, POWER, WATER, PIPE }
 ## Which tab of the build menu it appears in.
 enum Category { ROADS, HOMES, WORK, SERVICES, UTILITIES }
 
@@ -43,6 +43,16 @@ enum Category { ROADS, HOMES, WORK, SERVICES, UTILITIES }
 ## Cells around its middle where its smoke upsets homes (coal plant). 0 = no smoke.
 @export_range(0, 16) var smoke_radius: int = 0
 
+@export_group("Water")
+## Water it pumps (water pumps only).
+@export var water_output: int = 0
+## Sewage it takes away (outlets and treatment plants).
+@export var sewage_capacity: int = 0
+## Pollution points it puts into the water at full load (outlets 60, treatment 6).
+@export_range(0.0, 100.0) var pollution: float = 0.0
+## If true it must touch a river or ocean cell along an edge.
+@export var needs_water_edge: bool = false
+
 @export_group("Build menu")
 ## The build menu tab this appears in.
 @export var category: Category = Category.ROADS
@@ -77,7 +87,7 @@ func get_power_use(level: int) -> int:
 
 ## True for things that are part of a power network (everything but roads and parks).
 func carries_power() -> bool:
-	return kind != Kind.ROAD and kind != Kind.PARK
+	return kind != Kind.ROAD and kind != Kind.PARK and kind != Kind.PIPE
 
 
 ## Cells covered after `rotation` quarter turns (0-3). Odd turns swap x and z.

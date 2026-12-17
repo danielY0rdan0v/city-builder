@@ -6,17 +6,17 @@ The full design is in [`docs/city-builder-prototype.md`](docs/city-builder-proto
 
 ## Play it (Windows)
 
-**[Download City Builder for Windows, with electricity](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-electricity-windows.zip)** (newest version, phase 13, about 40 MB zip)
+**[Download City Builder for Windows, with water and sewage](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-water-sewage-windows.zip)** (newest version, phase 14, about 40 MB zip)
 
-![The power view: powered buildings blue, dark ones red, wire tower lines in yellow](docs/screenshots/electricity/view.png)
+![The underground view: pipes in blue, homes coloured by water and sewage, dirty water in purple](docs/screenshots/water/under.png)
 
-Older versions: [phase 12, generated world and land plots](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-generated-world-windows.zip), [phase 11, 2×2 apartment blocks](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-multi-cell-windows.zip), [phase 10, endless mode and the bank](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-endless-bank-windows.zip), [phase 9, per-home happiness](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-happiness-windows.zip), [phase 8, build menu](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-build-menu-windows.zip), [phase 7, Kenney look with the old toolbar](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-kenney-windows.zip), [simple block models](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-windows.zip)
+Older versions: [phase 13, electricity](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-electricity-windows.zip), [phase 12, generated world and land plots](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-generated-world-windows.zip), [phase 11, 2×2 apartment blocks](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-multi-cell-windows.zip), [phase 10, endless mode and the bank](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-endless-bank-windows.zip), [phase 9, per-home happiness](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-happiness-windows.zip), [phase 8, build menu](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-build-menu-windows.zip), [phase 7, Kenney look with the old toolbar](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-kenney-windows.zip), [simple block models](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-windows.zip)
 
 1. Download the zip and unzip it.
 2. Double-click **CityBuilder.exe**. You don't need to install anything.
 3. If Windows says "Windows protected your PC", click **More info → Run anyway**.
 
-Controls: WASD to move, mouse wheel to zoom, Q/E to turn, B for the build menu, M for the bank, K to buy land, P for the power view. The game never ends unless the bank takes your city.
+Controls: WASD to move, mouse wheel to zoom, Q/E to turn, B for the build menu, M for the bank, K to buy land, P for the power view, U for pipes. The game never ends unless the bank takes your city.
 
 ## How to open it
 
@@ -52,7 +52,8 @@ Controls: WASD to move, mouse wheel to zoom, Q/E to turn, B for the build menu, 
 | Test keys (editor only) | With a home's panel open: F6 prints its breakdown, F7 sets it to 20, F8 to 90 |
 | Avenue / Traffic view | R / T |
 | Land view | K (or the Land button). Click a plot to see its price and buy it |
-| Power view | P (or the Power button). It also shows while a Utilities tool is picked |
+| Power view | P (or the Power button). It also shows while a power tool is picked |
+| Underground view | U (or the Pipes button): pipes and water status. It also shows while a water tool is picked; Bulldoze then removes pipes |
 
 ## How to play
 
@@ -98,7 +99,9 @@ if you can't (or won't) borrow back above $0, the bank takes your city.
 
 - [x] **Phase 13: Electricity** (branch `phase-13-electricity`, brief in [`docs/briefs/electricity.md`](docs/briefs/electricity.md)). A new Utilities tab has the **Windmill** (1×1, $1,000, 40 power, 60 on a hill), the **Coal power plant** (3×3, $12,000, 500 power, needs a road, unlocks at Town, smoke −20 happiness for homes within 6 cells) and the **Wire tower** ($50, carries power 6 cells). Power jumps between buildings up to 2 cells apart; roads and parks don't carry it. Small houses use 1 / 2 / 3, apartments 6 / 10 / 15, factories 8 / 12 / 16, offices 5 / 8 / 12, schools, police and fire 4, university and city hall 8. When a network makes too little, the buildings fewest links from a plant get power first. A new city has 12 months of grace; after that homes without power lose 25 happiness and get no new residents, workplaces give no jobs and services cover nothing. The top bar shows power used / made, dark buildings get a flashing icon, and P colours the city by power. Saves are now version 6; older saves get the 12 months of grace.
 
-Each phase branch includes all the phases before it, so `phase-13-electricity` is the newest full game.
+- [x] **Phase 14: Water and sewage** (branch `phase-14-water-sewage`, brief in [`docs/briefs/water-and-sewage.md`](docs/briefs/water-and-sewage.md)). The Utilities tab adds the **Water pump** (2×2, $2,000, 80 water), the **Sewage outlet** (1×1, $800, takes 80 sewage) and the **Treatment plant** (3×3, $15,000, takes 400, unlocks at City). All three must touch the river or the sea and need power. **Water pipes** ($5 a cell) are laid in the underground view (U) and can run under roads and buildings; buildings within 2 cells of a pipe join its network. Each building uses as much water as power and makes as much sewage. After a 12-month grace, homes without water lose 25 happiness and get nobody new, without sewage they lose 15; workplaces without water give no jobs and without sewage half. Outlets pollute the river for 40 cells downstream (a treatment plant a tenth as much); a pump in water polluted above 20 gives its whole network dirty water (−30). The top bar shows water and sewage, dry buildings get a flashing drop, and U colours buildings by water. Saves are now version 7.
+
+Each phase branch includes all the phases before it, so `phase-14-water-sewage` is the newest full game.
 
 ## Credits
 
@@ -138,4 +141,5 @@ Each phase branch includes all the phases before it, so `phase-13-electricity` i
 | `world/` | World generator (`world_map.gd`), terrain and trees (`terrain_view.gd`), land plots and the K view |
 | `ui/plot_panel.tscn` | The panel for buying a plot |
 | `power/` | Power networks (`power_grid.gd`), the P view and the flashing icons |
+| `water/` | Pipes, water and sewage networks and pollution (`water_system.gd`) and the U view |
 | `docs/` | The design brief and screenshots |

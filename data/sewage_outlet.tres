@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="BuildingType" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/building_type.gd" id="1_type"]
+
+[resource]
+script = ExtResource("1_type")
+id = &"sewage_outlet"
+display_name = "Sewage outlet"
+kind = 11
+cost = 800
+color = Color(0.5, 0.42, 0.3, 1)
+upkeep = 8
+needs_road = false
+height_levels = 0.6
+power_use = Array[int]([4])
+sewage_capacity = 80
+pollution = 60.0
+needs_water_edge = true
+category = 4
+description = "Takes 80 sewage. Pollutes downstream."

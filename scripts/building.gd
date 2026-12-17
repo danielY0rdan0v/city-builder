@@ -31,6 +31,11 @@ var happiness: float = 50.0
 var commute_jammed: bool = false
 ## False when no power reaches it (see PowerGrid). Roads and parks are always true.
 var powered: bool = true
+## Water and sewage (see WaterSystem). Only buildings that use water change them.
+var has_water: bool = true
+var has_sewage: bool = true
+## True when its water comes from a pump in polluted water.
+var dirty_water: bool = false
 ## True when the building touches a road on one of its 4 sides.
 var connected: bool = true:
 	set = _set_connected

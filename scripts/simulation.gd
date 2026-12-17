@@ -26,6 +26,8 @@ enum State { PLAYING, PAUSED, GAME_OVER }
 @export var bank: Bank
 ## Decides which buildings have power. Optional: without it everything works.
 @export var power: PowerGrid
+## Pipes, water and sewage. Optional: without it everything has water.
+@export var water: WaterSystem
 
 @export_group("Balance")
 @export var starting_money: int = 20000
@@ -80,6 +82,8 @@ enum State { PLAYING, PAUSED, GAME_OVER }
 @export_group("Electricity")
 ## Months a new city (or an old save) gets before missing power has any effect.
 @export_range(0, 120) var power_grace_start: int = 12
+## Months a new city (or an old save) gets before missing water or sewage has any effect.
+@export_range(0, 120) var water_grace_start: int = 12
 
 @export_group("Traffic")
 ## A road counts as jammed when its traffic is above this share of its capacity.
@@ -118,6 +122,10 @@ const COVER_POLICE: int = 4
 const COVER_FIRE: int = 8
 ## Smoke from a coal power plant (any building type with smoke_radius > 0).
 const COVER_COAL_SMOKE: int = 16
+const UTILITY_NO_POWER: int = 1
+const UTILITY_NO_WATER: int = 2
+const UTILITY_NO_SEWAGE: int = 4
+const UTILITY_DIRTY_WATER: int = 8
 var cover_bits := PackedByteArray()
 var _cover_dirty: bool = true
 var _announced_unlocks: Dictionary[StringName, bool] = {}
@@ -125,6 +133,8 @@ var _announced_unlocks: Dictionary[StringName, bool] = {}
 ## Share of commuters who get to work without a traffic jam (1 = no jams).
 ## Months left before buildings without power stop working. 0 = power is needed now.
 var power_grace_months: int = 12
+## Months left before buildings without water or sewage suffer. 0 = needed now.
+var water_grace_months: int = 12
 var traffic_score: float = 1.0
 ## Per cell (index = y * grid_size + x), worked out every month:
 ## traffic_load = commuters passing, traffic_dist = road steps to the nearest
@@ -139,6 +149,7 @@ var _timer: Timer
 func _ready() -> void:
 	money = starting_money
 	power_grace_months = power_grace_start
+	water_grace_months = water_grace_start
 	if power != null:
 		# Who has power decides which services cover; work it out again later.
 		power.power_changed.connect(func(_w: int, _p: int, _u: int) -> void: _cover_dirty = true)
@@ -165,6 +176,40 @@ func _ready() -> void:
 ## city is still in its grace months.
 func has_power(building: Building) -> bool:
 	return power == null or power_grace_months > 0 or building.powered
+
+
+func has_water(building: Building) -> bool:
+	return water == null or water_grace_months > 0 or building.has_water
+
+
+func has_sewage(building: Building) -> bool:
+	return water == null or water_grace_months > 0 or building.has_sewage
+
+
+func has_dirty_water(building: Building) -> bool:
+	return water != null and water_grace_months <= 0 and building.has_water and building.dirty_water
+
+
+## Bits for the happiness modifiers (see UTILITY_*): what this building lacks right now.
+func utility_problems(building: Building) -> int:
+	var bits: int = 0
+	if not has_power(building):
+		bits |= UTILITY_NO_POWER
+	if not has_water(building):
+		bits |= UTILITY_NO_WATER
+	elif has_dirty_water(building):
+		bits |= UTILITY_DIRTY_WATER
+	if not has_sewage(building):
+		bits |= UTILITY_NO_SEWAGE
+	return bits
+
+
+## Jobs a workplace can fill this month: none without water, half without sewage.
+func workable_jobs(workplace: Building) -> int:
+	if not workplace.connected or not has_power(workplace) or not has_water(workplace):
+		return 0
+	var jobs: int = workplace.capacity()
+	return jobs if has_sewage(workplace) else jobs / 2
 
 
 func can_afford(amount: int) -> bool:
@@ -313,6 +358,8 @@ func run_month() -> void:
 	if power != null:
 		power.recompute()
 		_cover_dirty = true
+	if water != null:
+		water.recompute()
 
 	if _land_value_dirty or _smoke_map.is_empty():
 		_recompute_land_value()
@@ -335,7 +382,8 @@ func run_month() -> void:
 		for home: Building in homes:
 			var free: int = home.free_space()
 			# Nobody moves into a home people are leaving.
-			if home.connected and free > 0 and not happiness.is_unhappy(home.happiness) and has_power(home):
+			if home.connected and free > 0 and not happiness.is_unhappy(home.happiness) \
+					and has_power(home) and has_water(home):
 				var arrivals: int = maxi(1, roundi(free * 0.25 * demand_homes * happiness.growth_multiplier(home.happiness)))
 				home.occupants += mini(arrivals, free)
 	population = _sum_occupants(homes)
@@ -397,6 +445,10 @@ func run_month() -> void:
 		power_grace_months -= 1
 		if power_grace_months == 0:
 			city_event.emit("Power is now needed: buildings without power stop working.")
+	if water_grace_months > 0 and water != null:
+		water_grace_months -= 1
+		if water_grace_months == 0:
+			city_event.emit("Water and sewage are now needed.")
 	_announce_unlocks()
 	_emit_stats(change, income, upkeep, level_ups)
 	money_changed.emit(money)
@@ -456,7 +508,7 @@ func _assign_jobs(homes: Array[Building], factories: Array[Building], offices: A
 	var filled: int = 0
 	for group: Array[Building] in [factories, offices]:
 		for workplace: Building in _sorted_by_distance(group, centre):
-			var take: int = mini(workers, workplace.capacity()) if workplace.connected and has_power(workplace) else 0
+			var take: int = mini(workers, workable_jobs(workplace))
 			workplace.occupants = take
 			workers -= take
 			filled += take
@@ -525,6 +577,7 @@ func to_save_data() -> Dictionary:
 		"money": money,
 		"month": month,
 		"power_grace": power_grace_months,
+		"water_grace": water_grace_months,
 		"announced": _announced_unlocks.keys().map(func(k: StringName) -> String: return String(k)),
 	}
 
@@ -535,6 +588,7 @@ func from_save_data(data: Dictionary) -> void:
 	month = int(data.get("month", 1))
 	# Saves from before electricity get the full grace, like a new city.
 	power_grace_months = int(data.get("power_grace", power_grace_start))
+	water_grace_months = int(data.get("water_grace", water_grace_start))
 	# Older saves also have "months_in_debt" and "has_won"; the Bank keeps the
 	# debt counter now and there is no win, so those are ignored.
 	_announced_unlocks.clear()
@@ -549,6 +603,8 @@ func from_save_data(data: Dictionary) -> void:
 	_update_demand(city)
 	if power != null:
 		power.recompute()
+	if water != null:
+		water.recompute()
 	_refresh_covers()
 	educated = 0
 	graduates = 0

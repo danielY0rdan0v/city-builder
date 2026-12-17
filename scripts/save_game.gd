@@ -17,7 +17,7 @@ const AUTOSAVE_TEMP_PATH: String = "user://autosave.tmp"
 ## load; newer versions are refused. 5 = the generated world (seed, cleared
 ## forest) and owned plots; older saves load as a flat world with the city
 ## moved into plot (1, 1).
-const FORMAT_VERSION: int = 6
+const FORMAT_VERSION: int = 7
 ## Old (64 x 64) cities are moved by this many cells into the middle of the big map.
 const OLD_CITY_OFFSET := Vector2i(64, 64)
 
@@ -27,6 +27,8 @@ const OLD_CITY_OFFSET := Vector2i(64, 64)
 @export var bank: Bank
 @export var world: WorldMap
 @export var plots: LandPlots
+## Pipes. Optional.
+@export var water: WaterSystem
 ## Autosave every this many in-game months.
 @export_range(1, 60) var autosave_months: int = 12
 
@@ -122,6 +124,8 @@ func _collect() -> Dictionary:
 		}
 	if plots != null:
 		data["plots"] = plots.get_save_data()
+	if water != null:
+		data["water"] = water.get_save_data()
 	return data
 
 
@@ -197,6 +201,10 @@ func load_game(path: String = SAVE_PATH) -> bool:
 		if building.is_home():
 			# Version 1 saves have no happiness: those homes start at 50.
 			building.happiness = clampf(float(entry.get("happiness", 50.0)), 0.0, 100.0)
+	if water != null:
+		# Saves before version 7 have no pipes.
+		var water_data: Variant = data.get("water", {})
+		water.load_save_data(water_data if water_data is Dictionary else {})
 	simulation.from_save_data(data.simulation)
 	if bank != null:
 		# Version 1 and 2 saves have no "bank": the milestone comes from the population, no bonus.

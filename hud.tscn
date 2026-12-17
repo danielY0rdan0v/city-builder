@@ -137,11 +137,11 @@ theme_override_constants/separation = 0
 
 [node name="PowerLabel" type="Label" parent="Root/TopBar/Margin/Row/Power"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(110, 0)
+custom_minimum_size = Vector2(90, 0)
 layout_mode = 2
 tooltip_text = "Power used / power made"
 mouse_filter = 1
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 17
 text = "⚡ 0 / 0"
 vertical_alignment = 1
 
@@ -151,6 +151,28 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.8, 0.5, 1)
 theme_override_font_sizes/font_size = 11
 text = "Power needed in 12 months"
+
+[node name="Water" type="VBoxContainer" parent="Root/TopBar/Margin/Row"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 0
+
+[node name="WaterLabel" type="Label" parent="Root/TopBar/Margin/Row/Water"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Water used / pumped  ·  sewage made / taken away"
+mouse_filter = 1
+theme_override_font_sizes/font_size = 12
+text = "Water 0 / 0
+Sewage 0 / 0"
+vertical_alignment = 1
+
+[node name="WaterGraceLabel" type="Label" parent="Root/TopBar/Margin/Row/Water"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6, 0.8, 1, 1)
+theme_override_font_sizes/font_size = 11
+text = "Water needed in 12 months"
 
 [node name="Separator" type="VSeparator" parent="Root/TopBar/Margin/Row"]
 layout_mode = 2
@@ -166,7 +188,7 @@ text = "Homes"
 
 [node name="HomesBar" type="ProgressBar" parent="Root/TopBar/Margin/Row/HomesDemand"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(100, 12)
+custom_minimum_size = Vector2(76, 12)
 layout_mode = 2
 mouse_filter = 2
 theme_override_styles/background = SubResource("bar_bg")
@@ -187,7 +209,7 @@ text = "Factories"
 
 [node name="FactoriesBar" type="ProgressBar" parent="Root/TopBar/Margin/Row/FactoriesDemand"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(100, 12)
+custom_minimum_size = Vector2(76, 12)
 layout_mode = 2
 mouse_filter = 2
 theme_override_styles/background = SubResource("bar_bg")
@@ -208,7 +230,7 @@ text = "Offices"
 
 [node name="OfficesBar" type="ProgressBar" parent="Root/TopBar/Margin/Row/OfficesDemand"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(100, 12)
+custom_minimum_size = Vector2(76, 12)
 layout_mode = 2
 mouse_filter = 2
 theme_override_styles/background = SubResource("bar_bg")
@@ -297,7 +319,7 @@ theme_override_colors/font_color = Color(1, 1, 1, 0.8)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.6)
 theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 13
-text = "B build menu · H happiness · M bank · K land · P power · click a home to inspect · WASD pan · wheel zoom · Q/E rotate · right click / Esc cancel · Space pause"
+text = "B build menu · H happiness · M bank · K land · P power · U pipes · click a home to inspect · WASD pan · wheel zoom · Q/E rotate · right click / Esc cancel · Space pause"
 horizontal_alignment = 1
 
 [node name="BuildMenu" parent="Root" instance=ExtResource("2_build_menu")]
@@ -393,6 +415,15 @@ focus_mode = 0
 toggle_mode = true
 tooltip_text = "See which buildings have power"
 text = "P  Power"
+
+[node name="PipesButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(110, 48)
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+tooltip_text = "Underground view: pipes, water and sewage"
+text = "U  Pipes"
 
 [node name="HappinessPanel" parent="Root" instance=ExtResource("3_happiness_panel")]
 unique_name_in_owner = true

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="BuildingType" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/building_type.gd" id="1_type"]
+
+[resource]
+script = ExtResource("1_type")
+id = &"treatment_plant"
+display_name = "Treatment plant"
+kind = 11
+cost = 15000
+color = Color(0.55, 0.7, 0.6, 1)
+upkeep = 200
+needs_road = true
+size = Vector2i(3, 3)
+height_levels = 1.5
+power_use = Array[int]([30])
+sewage_capacity = 400
+pollution = 6.0
+needs_water_edge = true
+category = 4
+description = "Cleans 400 sewage. Must touch water."
+unlock_population = 5000

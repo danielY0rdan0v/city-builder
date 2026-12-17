@@ -15,6 +15,8 @@ extends CanvasLayer
 @export var land_view: LandView
 @export var power: PowerGrid
 @export var power_view: PowerView
+@export var water: WaterSystem
+@export var underground_view: UndergroundView
 
 @onready var _money_label: Label = %MoneyLabel
 @onready var _population_label: Label = %PopulationLabel
@@ -73,6 +75,7 @@ func _ready() -> void:
 	_setup_bank()
 	_setup_land()
 	_setup_power()
+	_setup_water()
 
 	_build_menu.setup(simulation, builder.sfx)
 	_build_button.pressed.connect(_build_menu.toggle)
@@ -166,6 +169,37 @@ func _setup_power() -> void:
 		var button: Button = %PowerButton
 		button.pressed.connect(power_view.toggle)
 		power_view.toggled.connect(button.set_pressed_no_signal)
+
+
+func _setup_water() -> void:
+	var label: Label = %WaterLabel
+	var grace: Label = %WaterGraceLabel
+	if water == null:
+		label.get_parent().visible = false
+		return
+	var refresh := func() -> void:
+		label.text = "Water %s / %s\nSewage %s / %s" % [_group_digits(water.water_wanted), _group_digits(water.water_made),
+			_group_digits(water.sewage_wanted), _group_digits(water.sewage_cap)]
+		var short: bool = water.water_wanted > water.water_used or water.sewage_wanted > water.sewage_used \
+			or water.dirty_pumps > 0
+		var enforced: bool = simulation.water_grace_months <= 0
+		label.add_theme_color_override("font_color",
+			POWER_OK if not short else (POWER_OUT if enforced else POWER_SHORT))
+		if not enforced:
+			grace.text = "Water needed in %d month%s" % [simulation.water_grace_months,
+				"" if simulation.water_grace_months == 1 else "s"]
+		elif water.dirty_pumps > 0:
+			grace.text = "Dirty water from %d pump%s" % [water.dirty_pumps, "" if water.dirty_pumps == 1 else "s"]
+		else:
+			grace.text = "%d without water" % water.dry_count
+		grace.visible = not enforced or short
+	water.water_changed.connect(refresh.unbind(4))
+	simulation.month_passed.connect(refresh.unbind(1))
+	refresh.call()
+	if underground_view != null:
+		var button: Button = %PipesButton
+		button.pressed.connect(underground_view.toggle)
+		underground_view.toggled.connect(button.set_pressed_no_signal)
 
 
 func _setup_land() -> void:

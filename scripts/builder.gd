@@ -8,7 +8,7 @@ signal tool_changed(tool: Tool)
 signal cell_clicked(cell: Vector2i)
 
 enum Tool { NONE, ROAD, HOME, FACTORY, OFFICE, BULLDOZE, PARK, SCHOOL, UNIVERSITY, CITY_HALL, POLICE, FIRE, AVENUE, APARTMENT,
-	WINDMILL, COAL_PLANT, WIRE_TOWER }
+	WINDMILL, COAL_PLANT, WIRE_TOWER, WATER_PUMP, SEWAGE_OUTLET, TREATMENT_PLANT, PIPE }
 
 @export var grid: CityGrid
 @export var simulation: Simulation
@@ -34,6 +34,14 @@ enum Tool { NONE, ROAD, HOME, FACTORY, OFFICE, BULLDOZE, PARK, SCHOOL, UNIVERSIT
 ## 3 x 3, unlocks at Town.
 @export var coal_plant_type: BuildingType
 @export var wire_tower_type: BuildingType
+@export var water_pump_type: BuildingType
+@export var sewage_outlet_type: BuildingType
+## 3 x 3, unlocks at City.
+@export var treatment_plant_type: BuildingType
+## Only used for its build menu card and cost: pipes live in WaterSystem.
+@export var pipe_type: BuildingType
+## Pipes and water rules. Optional.
+@export var water: WaterSystem
 
 @export_group("Rules")
 ## Share of the cost you get back when you bulldoze something.
@@ -46,6 +54,8 @@ const BULLDOZE_COLOR := Color(1.0, 0.45, 0.1, 0.5)
 const FRONT_LINE_WIDTH: float = 0.3
 
 var current_tool: Tool = Tool.NONE
+## True while the underground view is on: bulldozing then removes pipes, not buildings.
+var underground: bool = false
 
 var _hover_cell: Vector2i = Vector2i(-1, -1)
 ## Where the mouse ray hits the ground, in metres.
@@ -197,7 +207,8 @@ func _on_left_pressed() -> void:
 	if current_tool == Tool.NONE:
 		cell_clicked.emit(_hover_cell)
 		return
-	if current_tool == Tool.ROAD or current_tool == Tool.AVENUE or current_tool == Tool.BULLDOZE:
+	if current_tool == Tool.ROAD or current_tool == Tool.AVENUE or current_tool == Tool.BULLDOZE \
+			or current_tool == Tool.PIPE:
 		# Roads (and bulldozing) can be dragged; the work happens on release.
 		_dragging = true
 		_drag_start = _hover_cell
@@ -302,7 +313,8 @@ func _evaluate(cells: Array[Vector2i]) -> Dictionary:
 				result.reason = "Taken"
 		Tool.HOME, Tool.FACTORY, Tool.OFFICE, Tool.PARK, Tool.SCHOOL, Tool.UNIVERSITY, \
 				Tool.CITY_HALL, Tool.POLICE, Tool.FIRE, Tool.APARTMENT, \
-				Tool.WINDMILL, Tool.COAL_PLANT, Tool.WIRE_TOWER:
+				Tool.WINDMILL, Tool.COAL_PLANT, Tool.WIRE_TOWER, \
+				Tool.WATER_PUMP, Tool.SEWAGE_OUTLET, Tool.TREATMENT_PLANT:
 			var type: BuildingType = type_for_tool(current_tool)
 			var size: Vector2i = type.footprint(_rotation)
 			var anchor: Vector2i = cells[0] if size == Vector2i.ONE else anchor_for(size)
@@ -313,9 +325,29 @@ func _evaluate(cells: Array[Vector2i]) -> Dictionary:
 				result.reason = grid.area_problem(anchor, size)
 			elif type.needs_road and not grid.area_touches_road(anchor, size):
 				result.reason = "Needs a road"
+			elif type.needs_water_edge and (water == null or not water.touches_water(anchor, size)):
+				result.reason = "Must be next to water"
 			else:
 				acting.append(anchor)
 			result.cost = grid.build_cost(type, anchor, size)
+		Tool.PIPE:
+			for cell: Vector2i in cells:
+				var problem: String = water.pipe_problem(cell) if water != null else "No water system"
+				if problem == "":
+					acting.append(cell)
+				elif result.reason == "" or result.reason == "Pipe already here":
+					result.reason = problem
+			result.cost = acting.size() * pipe_type.cost
+			if not acting.is_empty():
+				result.reason = ""
+		Tool.BULLDOZE when underground and water != null:
+			# In the underground view the bulldozer only takes pipes.
+			for cell: Vector2i in cells:
+				if water.has_pipe(cell):
+					acting.append(cell)
+			result.cost = -acting.size() * floori(pipe_type.cost * refund_share)
+			if acting.is_empty():
+				result.reason = "No pipe here"
 		Tool.BULLDOZE:
 			# A drag can cross several cells of one big building: count it once.
 			for cell: Vector2i in cells:
@@ -340,7 +372,14 @@ func _apply(cells: Array[Vector2i]) -> void:
 			sfx.play_error()
 		return
 	var acting: Array[Vector2i] = plan.cells
-	if current_tool == Tool.BULLDOZE:
+	if current_tool == Tool.PIPE:
+		if not simulation.spend(plan.cost):
+			return
+		water.lay_pipe(acting)
+	elif current_tool == Tool.BULLDOZE and underground and water != null:
+		water.remove_pipe(acting)
+		simulation.add_money(-int(plan.cost))
+	elif current_tool == Tool.BULLDOZE:
 		for cell: Vector2i in acting:
 			grid.remove(cell)
 		simulation.add_money(-int(plan.cost))
@@ -399,7 +438,21 @@ func type_for_tool(tool: Tool) -> BuildingType:
 			return coal_plant_type
 		Tool.WIRE_TOWER:
 			return wire_tower_type
+		Tool.WATER_PUMP:
+			return water_pump_type
+		Tool.SEWAGE_OUTLET:
+			return sewage_outlet_type
+		Tool.TREATMENT_PLANT:
+			return treatment_plant_type
+		Tool.PIPE:
+			return pipe_type
 	return null
+
+
+## True for the water tools (they show the underground view).
+func is_water_tool(tool: Tool) -> bool:
+	return tool == Tool.WATER_PUMP or tool == Tool.SEWAGE_OUTLET or tool == Tool.TREATMENT_PLANT \
+		or tool == Tool.PIPE
 
 
 ## True for the tools in the Utilities tab (they show the power view).
@@ -415,7 +468,7 @@ func _refund(building: Building) -> int:
 
 func _update_preview() -> void:
 	var tool_type: BuildingType = type_for_tool(current_tool)
-	var placing_big: bool = tool_type != null and tool_type.is_multi_cell()
+	var placing_big: bool = tool_type != null and tool_type.is_multi_cell() and current_tool != Tool.PIPE
 	var size: Vector2i = tool_type.footprint(_rotation) if placing_big else Vector2i.ONE
 	var anchor: Vector2i = anchor_for(size)
 	_outline.visible = _hover_on_map or _dragging
@@ -443,7 +496,12 @@ func _update_preview() -> void:
 	var material: StandardMaterial3D = ok_material if plan.valid else _ghost_bad_material
 	# Each box: [anchor cell, size in cells, height in metres].
 	var boxes: Array[Array] = []
-	if current_tool == Tool.BULLDOZE:
+	if current_tool == Tool.BULLDOZE and underground and water != null:
+		for cell: Vector2i in acting:
+			boxes.append([cell, Vector2i.ONE, 0.5])
+		if acting.is_empty() and not _dragging:
+			boxes.append([_hover_cell, Vector2i.ONE, 0.5])
+	elif current_tool == Tool.BULLDOZE:
 		for cell: Vector2i in cells:
 			var building: Building = grid.get_building(cell)
 			if building != null:
@@ -451,7 +509,7 @@ func _update_preview() -> void:
 					boxes.append([building.cell, building.footprint, building.target_height() + 0.3])
 			elif not _dragging:
 				boxes.append([cell, Vector2i.ONE, 0.5])
-	elif tool_type != null and tool_type.kind != BuildingType.Kind.ROAD:
+	elif tool_type != null and tool_type.kind != BuildingType.Kind.ROAD and current_tool != Tool.PIPE:
 		boxes.append([anchor, size, _ghost_height(anchor)])
 	else:
 		for cell: Vector2i in cells:
@@ -508,6 +566,8 @@ func _ghost_height(cell: Vector2i) -> float:
 		return (building.target_height() if building != null else 0.2) + 0.3
 	if current_tool == Tool.ROAD or current_tool == Tool.AVENUE:
 		return Building.ROAD_HEIGHT + 0.08
+	if current_tool == Tool.PIPE:
+		return 0.4
 	if current_tool == Tool.PARK:
 		return 1.0
 	var type: BuildingType = type_for_tool(current_tool)

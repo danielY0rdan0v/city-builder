@@ -27,6 +27,12 @@ extends Resource
 @export_range(0, 100) var no_power_penalty: int = 25
 ## Points lost when the home is within a coal power plant's smoke.
 @export_range(0, 100) var coal_smoke_penalty: int = 20
+## Points lost when the home has no water (after the water grace months).
+@export_range(0, 100) var no_water_penalty: int = 25
+## Points lost when the home's sewage isn't taken away.
+@export_range(0, 100) var no_sewage_penalty: int = 15
+## Points lost when the home's water comes from a pump in polluted water.
+@export_range(0, 100) var dirty_water_penalty: int = 30
 
 @export_group("Effects")
 ## New residents per month are multiplied by growth_min_multiplier + happiness / 100,

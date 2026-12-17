@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="BuildingType" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/building_type.gd" id="1_type"]
+
+[resource]
+script = ExtResource("1_type")
+id = &"water_pump"
+display_name = "Water pump"
+kind = 11
+cost = 2000
+color = Color(0.35, 0.6, 0.9, 1)
+upkeep = 20
+needs_road = false
+size = Vector2i(2, 2)
+height_levels = 1.5
+power_use = Array[int]([10])
+water_output = 80
+needs_water_edge = true
+category = 4
+description = "Pumps 80 water. Must touch river or sea."
