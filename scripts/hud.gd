@@ -26,6 +26,8 @@ extends CanvasLayer
 @onready var _keep_playing_button: Button = %KeepPlayingButton
 @onready var _restart_button: Button = %RestartButton
 @onready var _info_label: Label = %InfoLabel
+@onready var _build_menu: BuildMenu = %BuildMenu
+@onready var _build_button: Button = %BuildButton
 
 var _tool_buttons: Dictionary[Builder.Tool, Button] = {}
 var _money_pulse: Tween
@@ -57,6 +59,11 @@ func _ready() -> void:
 		var button: Button = _tool_buttons[tool]
 		button.pressed.connect(_on_tool_button.bind(tool))
 
+	_build_button.pressed.connect(_build_menu.toggle)
+	_build_menu.visibility_changed.connect(
+		func() -> void: _build_button.set_pressed_no_signal(_build_menu.is_open()))
+	_build_menu.building_chosen.connect(_on_building_chosen)
+
 	_pause_button.pressed.connect(simulation.toggle_pause)
 	_speed1_button.pressed.connect(simulation.set_speed.bind(1))
 	_speed3_button.pressed.connect(simulation.set_speed.bind(3))
@@ -74,17 +81,8 @@ func _ready() -> void:
 	builder.tool_changed.connect(_on_tool_changed)
 
 	_end_panel.visible = false
-	_print_catalog()
 	_shown_money = simulation.starting_money
 	_on_tool_changed(builder.current_tool)
-
-
-## Build menu step 1 check: lists every building the catalog finds.
-## (Temporary; the build menu replaces this in step 2.)
-func _print_catalog() -> void:
-	for type: BuildingType in BuildingCatalog.load_all("res://data/"):
-		print("Building: %s  category %s  $%d  unlock %d people" % [
-			type.display_name, BuildingType.Category.keys()[type.category], type.cost, type.unlock_population])
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -96,6 +94,17 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_tool_button(tool: Builder.Tool) -> void:
 	# Clicking the active tool again puts it away.
 	builder.set_tool(Builder.Tool.NONE if builder.current_tool == tool else tool)
+
+
+## A card in the build menu was clicked: pick the same Builder tool the old
+## toolbar button for that building picks.
+func _on_building_chosen(type: BuildingType) -> void:
+	for tool: Builder.Tool in Builder.Tool.values():
+		var tool_type: BuildingType = builder.type_for_tool(tool)
+		if tool_type != null and tool_type.resource_path == type.resource_path:
+			builder.set_tool(tool)
+			return
+	push_warning("No build tool places %s yet." % type.display_name)
 
 
 ## Greys out buttons for buildings the city can't build yet, with the reason as tooltip.
