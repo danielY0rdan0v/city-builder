@@ -108,12 +108,23 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("cancel") or event.is_action_pressed("ui_cancel"):
 		close()
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("build_menu_select"):
+		# Gamepad A on the focused card (Godot's ui_accept has no gamepad button).
+		var focused: Control = get_viewport().gui_get_focus_owner()
+		if focused is Button and _panel.is_ancestor_of(focused):
+			(focused as Button).pressed.emit()
+			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("build_tab_prev"):
-		_tabs.current_tab = posmod(_tabs.current_tab - 1, _tabs.get_tab_count())
-		get_viewport().set_input_as_handled()
+		_switch_tab(-1)
 	elif event.is_action_pressed("build_tab_next"):
-		_tabs.current_tab = posmod(_tabs.current_tab + 1, _tabs.get_tab_count())
-		get_viewport().set_input_as_handled()
+		_switch_tab(1)
+
+
+func _switch_tab(step: int) -> void:
+	_tabs.current_tab = posmod(_tabs.current_tab + step, _tabs.get_tab_count())
+	get_viewport().set_input_as_handled()
+	# The focused card was on the old tab, which is now hidden: move focus along.
+	_focus_first_card()
 
 
 ## Panel y (relative to this box) that puts it fully below the screen. Uses the
@@ -180,9 +191,8 @@ func card_types() -> Array[BuildingType]:
 
 ## Gamepad and keyboard: focus starts on the first card of the open tab.
 func _focus_first_card() -> void:
-	var viewport: Viewport = get_viewport()
 	# Only grab focus for a gamepad user; with a mouse a focus frame is noise.
-	if Input.get_connected_joypads().is_empty() or viewport.gui_get_focus_owner() != null:
+	if Input.get_connected_joypads().is_empty():
 		return
 	var row: HBoxContainer = _rows[_tabs.current_tab]
 	for child: Node in row.get_children():
