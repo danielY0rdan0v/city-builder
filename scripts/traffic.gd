@@ -109,10 +109,9 @@ func _random_route() -> PackedInt32Array:
 		if home.occupants == 0:
 			continue
 		var start: int = -1
-		for offset: Vector2i in CityGrid.NEIGHBORS:
-			var cell: Vector2i = home.cell + offset
-			if grid.is_in_bounds(cell) and simulation.traffic_dist[grid.cell_index(cell)] >= 0:
-				start = grid.cell_index(cell)
+		for index: int in home.around:
+			if index >= 0 and simulation.traffic_dist[index] >= 0:
+				start = index
 				break
 		if start == -1:
 			continue

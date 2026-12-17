@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_type")
 id = &"home"
-display_name = "Home"
+display_name = "Small house"
 kind = 1
 cost = 100
 capacity = Array[int]([4, 10, 20])

@@ -56,7 +56,9 @@ func _render(type: BuildingType) -> Texture2D:
 	building.show_in_world(false)
 
 	var height: float = maxf(BuildingModels.model_height(building.parts), 0.3)
-	var bounds := AABB(Vector3(-2.0, 0.0, -2.0), Vector3(4.0, height, 4.0))
+	# Big buildings span several 4 m cells.
+	var half := Vector2(type.size) * 2.0
+	var bounds := AABB(Vector3(-half.x, 0.0, -half.y), Vector3(half.x * 2.0, height, half.y * 2.0))
 	viewport.add_child(_make_camera(bounds))
 	viewport.add_child(_make_light())
 	viewport.add_child(_make_environment())

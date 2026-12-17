@@ -25,6 +25,8 @@ enum Category { ROADS, HOMES, WORK, SERVICES }
 @export var service_radius: int = 0
 ## Roads only: how many commuters per month one cell carries before it jams.
 @export var traffic_capacity: int = 0
+## How many cells it covers along x and z before it is turned. (1, 1) for most things.
+@export var size: Vector2i = Vector2i.ONE
 ## Box height in building levels (1 level = 3 m). Used for buildings that don't level up.
 @export var height_levels: float = 1.0
 
@@ -51,3 +53,13 @@ func get_capacity(level: int) -> int:
 
 func max_level() -> int:
 	return maxi(1, capacity.size())
+
+
+## Cells covered after `rotation` quarter turns (0-3). Odd turns swap x and z.
+func footprint(rotation: int) -> Vector2i:
+	return Vector2i(size.y, size.x) if rotation % 2 == 1 else size
+
+
+## True if it covers more than one cell.
+func is_multi_cell() -> bool:
+	return size.x > 1 or size.y > 1

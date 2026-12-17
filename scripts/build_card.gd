@@ -65,6 +65,8 @@ func setup(new_type: BuildingType, icon: Texture2D) -> void:
 	var cost_text: String = "$%s" % Hud._group_digits(type.cost)
 	if type.kind == BuildingType.Kind.ROAD:
 		cost_text += " per cell"
+	elif type.is_multi_cell():
+		cost_text += "  ·  %d×%d" % [type.size.x, type.size.y]
 	_cost_label.text = cost_text
 	_desc_label.text = type.description
 	set_icon(icon)

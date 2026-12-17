@@ -13,8 +13,9 @@ const SAVE_PATH: String = "user://city_save.json"
 const AUTOSAVE_PATH: String = "user://autosave.json"
 const AUTOSAVE_TEMP_PATH: String = "user://autosave.tmp"
 ## 2 = homes also save their happiness. 3 = the bank (milestone, loans, debt
-## months). Versions 1 and 2 still load; newer versions are refused.
-const FORMAT_VERSION: int = 3
+## months). 4 = buildings save their rotation ("rot"). Older versions still
+## load; newer versions are refused.
+const FORMAT_VERSION: int = 4
 
 @export var simulation: Simulation
 @export var grid: CityGrid
@@ -91,6 +92,7 @@ func _collect() -> Dictionary:
 			"x": building.cell.x,
 			"y": building.cell.y,
 			"level": building.level,
+			"rot": building.rotation_steps,
 			"occupants": building.occupants,
 			"educated": building.educated,
 			"graduates": building.graduates,
@@ -146,10 +148,12 @@ func load_game(path: String = SAVE_PATH) -> bool:
 	var skipped: int = 0
 	for entry: Dictionary in entries:
 		var cell := Vector2i(int(entry.x), int(entry.y))
-		if not types.has(entry.type) or not grid.is_free(cell):
+		# Saves before version 4 have no rotation: everything was 1 x 1 then.
+		var rotation: int = posmod(int(entry.get("rot", 0)), 4)
+		if not types.has(entry.type) or not grid.is_area_free(cell, types[entry.type].footprint(rotation)):
 			skipped += 1
 			continue
-		var building: Building = grid.place(types[entry.type], cell, false)
+		var building: Building = grid.place(types[entry.type], cell, false, rotation)
 		building.set_level(int(entry.get("level", 1)), false)
 		building.occupants = int(entry.get("occupants", 0))
 		building.educated = int(entry.get("educated", 0))

@@ -10,7 +10,15 @@ const ROAD_HEIGHT: float = 0.12
 const PARK_HEIGHT: float = 0.15
 
 var type: BuildingType
+## The anchor: the covered cell with the smallest x and y.
 var cell: Vector2i
+## Quarter turns clockwise seen from above, 0-3. Only big buildings use it.
+var rotation_steps: int = 0
+## Cells covered along x and z, after turning.
+var footprint: Vector2i = Vector2i.ONE
+## Indices of the cells just outside the footprint's edges (not diagonal).
+## -1 = off the map. 4 entries for a 1 x 1 building, 8 for a 2 x 2. Filled by CityGrid.
+var around := PackedInt32Array()
 var level: int = 1
 var occupants: int = 0
 ## Homes only: how many residents finished school, and how many of those also
@@ -73,6 +81,19 @@ func show_in_world(play_pop: bool = true) -> void:
 		var tween: Tween = create_tween()
 		tween.tween_property(self, "pop_scale", 1.0, 0.12) \
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Every cell this building covers.
+func cells() -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	for dy: int in footprint.y:
+		for dx: int in footprint.x:
+			result.append(cell + Vector2i(dx, dy))
+	return result
+
+
+func is_multi_cell() -> bool:
+	return footprint != Vector2i.ONE
 
 
 func hide_from_world() -> void:

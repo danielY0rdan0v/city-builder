@@ -7,7 +7,7 @@ signal tool_changed(tool: Tool)
 ## Sent when the player left-clicks a cell with no tool picked (to inspect it).
 signal cell_clicked(cell: Vector2i)
 
-enum Tool { NONE, ROAD, HOME, FACTORY, OFFICE, BULLDOZE, PARK, SCHOOL, UNIVERSITY, CITY_HALL, POLICE, FIRE, AVENUE }
+enum Tool { NONE, ROAD, HOME, FACTORY, OFFICE, BULLDOZE, PARK, SCHOOL, UNIVERSITY, CITY_HALL, POLICE, FIRE, AVENUE, APARTMENT }
 
 @export var grid: CityGrid
 @export var simulation: Simulation
@@ -27,6 +27,8 @@ enum Tool { NONE, ROAD, HOME, FACTORY, OFFICE, BULLDOZE, PARK, SCHOOL, UNIVERSIT
 @export var city_hall_type: BuildingType
 @export var police_type: BuildingType
 @export var fire_type: BuildingType
+## A 2 x 2 home (see data/apartment.tres).
+@export var apartment_type: BuildingType
 
 @export_group("Rules")
 ## Share of the cost you get back when you bulldoze something.
@@ -35,10 +37,17 @@ enum Tool { NONE, ROAD, HOME, FACTORY, OFFICE, BULLDOZE, PARK, SCHOOL, UNIVERSIT
 const GHOST_OK := Color(0.3, 1.0, 0.4, 0.5)
 const GHOST_BAD := Color(1.0, 0.25, 0.2, 0.5)
 const BULLDOZE_COLOR := Color(1.0, 0.45, 0.1, 0.5)
+## Width in metres of the white bar that marks the front of a big building's ghost.
+const FRONT_LINE_WIDTH: float = 0.3
 
 var current_tool: Tool = Tool.NONE
 
 var _hover_cell: Vector2i = Vector2i(-1, -1)
+## Where the mouse ray hits the ground, in metres.
+var _hover_world: Vector3 = Vector3.ZERO
+## Quarter turns (0-3) for the next big building. Kept between placements.
+var _rotation: int = 0
+var _front_line: MeshInstance3D
 var _hover_on_map: bool = false
 var _dragging: bool = false
 var _drag_start: Vector2i
@@ -63,6 +72,14 @@ func _ready() -> void:
 	_ghost_ok_material = _make_ghost_material(GHOST_OK)
 	_ghost_bad_material = _make_ghost_material(GHOST_BAD)
 	_bulldoze_material = _make_ghost_material(BULLDOZE_COLOR)
+
+	# A white bar on the front edge of a big building's ghost.
+	_front_line = MeshInstance3D.new()
+	_front_line.mesh = _ghost_mesh
+	_front_line.material_override = _make_ghost_material(Color(1, 1, 1, 0.9))
+	_front_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_front_line.visible = false
+	add_child(_front_line)
 
 	# A ring that shows how far a park, school, police or fire station reaches.
 	_reach = ReachOverlay.new()
@@ -115,6 +132,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		set_tool(Tool.FIRE)
 	elif event.is_action_pressed("tool_avenue"):
 		set_tool(Tool.AVENUE)
+	elif event.is_action_pressed("rotate_building"):
+		rotate_building()
 	elif event.is_action_pressed("cancel"):
 		_cancel()
 	elif event is InputEventMouseButton:
@@ -136,6 +155,28 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	_update_hover(get_viewport().get_mouse_position())
 	_update_preview()
+
+
+## Turns the next big building a quarter turn clockwise.
+func rotate_building() -> void:
+	_rotation = (_rotation + 1) % 4
+	var type: BuildingType = type_for_tool(current_tool)
+	if sfx != null and type != null and type.is_multi_cell():
+		sfx.play_click()
+
+
+func get_rotation_steps() -> int:
+	return _rotation
+
+
+## The anchor (smallest x and y cell) for a footprint centred on the mouse.
+## Even sizes snap to the nearest grid corner.
+func anchor_for(size: Vector2i) -> Vector2i:
+	if size == Vector2i.ONE:
+		return _hover_cell
+	var x: float = _hover_world.x / grid.cell_size - size.x * 0.5 + 0.5
+	var z: float = _hover_world.z / grid.cell_size - size.y * 0.5 + 0.5
+	return Vector2i(floori(x), floori(z))
 
 
 func _cancel() -> void:
@@ -169,6 +210,7 @@ func _update_hover(screen_position: Vector2) -> void:
 		# The ray points away from the ground (for example above the horizon).
 		_hover_on_map = false
 		return
+	_hover_world = hit
 	var cell: Vector2i = grid.world_to_cell(hit)
 	_hover_on_map = grid.is_in_bounds(cell)
 	if _hover_on_map:
@@ -227,23 +269,28 @@ func _evaluate(cells: Array[Vector2i]) -> Dictionary:
 			if acting.is_empty():
 				result.reason = "Taken"
 		Tool.HOME, Tool.FACTORY, Tool.OFFICE, Tool.PARK, Tool.SCHOOL, Tool.UNIVERSITY, \
-				Tool.CITY_HALL, Tool.POLICE, Tool.FIRE:
-			var cell: Vector2i = cells[0]
-			var locked: String = simulation.unlock_problem(type_for_tool(current_tool))
+				Tool.CITY_HALL, Tool.POLICE, Tool.FIRE, Tool.APARTMENT:
+			var type: BuildingType = type_for_tool(current_tool)
+			var size: Vector2i = type.footprint(_rotation)
+			var anchor: Vector2i = cells[0] if size == Vector2i.ONE else anchor_for(size)
+			var locked: String = simulation.unlock_problem(type)
 			if locked != "":
 				result.reason = locked
-			elif not grid.is_free(cell):
+			elif not grid.is_in_bounds(anchor) or not grid.is_in_bounds(anchor + size - Vector2i.ONE):
+				result.reason = "Off the map"
+			elif not grid.is_area_free(anchor, size):
 				result.reason = "Taken"
-			elif type_for_tool(current_tool).needs_road and not grid.touches_road(cell):
+			elif type.needs_road and not grid.area_touches_road(anchor, size):
 				result.reason = "Needs a road"
 			else:
-				acting.append(cell)
-			result.cost = type_for_tool(current_tool).cost
+				acting.append(anchor)
+			result.cost = type.cost
 		Tool.BULLDOZE:
+			# A drag can cross several cells of one big building: count it once.
 			for cell: Vector2i in cells:
 				var building: Building = grid.get_building(cell)
-				if building != null:
-					acting.append(cell)
+				if building != null and not acting.has(building.cell):
+					acting.append(building.cell)
 					result.cost -= _refund(building)
 			if acting.is_empty():
 				result.reason = "Nothing here"
@@ -273,7 +320,7 @@ func _apply(cells: Array[Vector2i]) -> void:
 		for cell: Vector2i in acting:
 			if not grid.is_free(cell):
 				grid.remove(cell)  # Upgrading a road to an avenue.
-			grid.place(type, cell)
+			grid.place(type, cell, true, _rotation)
 	if sfx != null:
 		sfx.play_thunk()
 
@@ -313,6 +360,8 @@ func type_for_tool(tool: Tool) -> BuildingType:
 			return police_type
 		Tool.FIRE:
 			return fire_type
+		Tool.APARTMENT:
+			return apartment_type
 	return null
 
 
@@ -323,18 +372,23 @@ func _refund(building: Building) -> int:
 # --- Preview ---------------------------------------------------------------
 
 func _update_preview() -> void:
+	var tool_type: BuildingType = type_for_tool(current_tool)
+	var placing_big: bool = tool_type != null and tool_type.is_multi_cell()
+	var size: Vector2i = tool_type.footprint(_rotation) if placing_big else Vector2i.ONE
+	var anchor: Vector2i = anchor_for(size)
 	_outline.visible = _hover_on_map or _dragging
 	if _outline.visible:
-		_outline.position = grid.cell_to_world(_hover_cell)
+		_outline.position = grid.area_to_world(anchor, size)
+		_outline.scale = Vector3(size.x, 1.0, size.y)
 
 	var show_ghosts: bool = current_tool != Tool.NONE and (_hover_on_map or _dragging)
-	var tool_type: BuildingType = type_for_tool(current_tool)
 	var reach: int = simulation.get_reach_radius(tool_type) if tool_type != null and tool_type.kind != BuildingType.Kind.ROAD else 0
 	if show_ghosts and reach > 0:
 		# Same radius the simulation uses for cover, converted from cells to metres once.
-		_reach.show_at(grid.cell_to_world(_hover_cell), reach * grid.cell_size)
+		_reach.show_at(grid.cell_to_world(anchor), reach * grid.cell_size)
 	else:
 		_reach.hide_ring()
+	_front_line.visible = false
 	if not show_ghosts:
 		_hide_ghosts_from(0)
 		_cost_label.visible = false
@@ -344,24 +398,40 @@ func _update_preview() -> void:
 	var plan: Dictionary = _evaluate(cells)
 	var acting: Array[Vector2i] = plan.cells
 	var ok_material: StandardMaterial3D = _bulldoze_material if current_tool == Tool.BULLDOZE else _ghost_ok_material
-	var used: int = 0
-	for cell: Vector2i in cells:
-		var will_act: bool = acting.has(cell)
-		# While dragging a road, skip ghosts on taken cells (they won't be built).
-		if _dragging and not will_act:
-			continue
-		var ghost: MeshInstance3D = _get_ghost(used)
-		used += 1
-		ghost.material_override = ok_material if plan.valid else _ghost_bad_material
-		var size: float = grid.cell_size
-		var height: float = _ghost_height(cell)
-		ghost.scale = Vector3(size * 1.02, height, size * 1.02)
-		ghost.position = grid.cell_to_world(cell) + Vector3(0.0, height * 0.5, 0.0)
-	_hide_ghosts_from(used)
+	var material: StandardMaterial3D = ok_material if plan.valid else _ghost_bad_material
+	# Each box: [anchor cell, size in cells, height in metres].
+	var boxes: Array[Array] = []
+	if current_tool == Tool.BULLDOZE:
+		for cell: Vector2i in cells:
+			var building: Building = grid.get_building(cell)
+			if building != null:
+				if acting.has(building.cell) and not boxes.any(func(b: Array) -> bool: return b[0] == building.cell):
+					boxes.append([building.cell, building.footprint, building.target_height() + 0.3])
+			elif not _dragging:
+				boxes.append([cell, Vector2i.ONE, 0.5])
+	elif tool_type != null and tool_type.kind != BuildingType.Kind.ROAD:
+		boxes.append([anchor, size, _ghost_height(anchor)])
+	else:
+		for cell: Vector2i in cells:
+			# While dragging a road, skip ghosts on taken cells (they won't be built).
+			if _dragging and not acting.has(cell):
+				continue
+			boxes.append([cell, Vector2i.ONE, _ghost_height(cell)])
+	for i: int in boxes.size():
+		var box: Array = boxes[i]
+		var box_size: Vector2i = box[1]
+		var height: float = box[2]
+		var ghost: MeshInstance3D = _get_ghost(i)
+		ghost.material_override = material
+		ghost.scale = Vector3(box_size.x * grid.cell_size * 1.02, height, box_size.y * grid.cell_size * 1.02)
+		ghost.position = grid.area_to_world(box[0], box_size) + Vector3(0.0, height * 0.5, 0.0)
+	_hide_ghosts_from(boxes.size())
+	if placing_big:
+		_show_front_line(anchor, size)
 
-	var last_cell: Vector2i = cells[cells.size() - 1]
+	var label_box: Array = boxes[boxes.size() - 1] if not boxes.is_empty() else [_hover_cell, Vector2i.ONE, 0.5]
 	_cost_label.visible = true
-	_cost_label.position = grid.cell_to_world(last_cell) + Vector3(0.0, _ghost_height(last_cell) + 2.0, 0.0)
+	_cost_label.position = grid.area_to_world(label_box[0], label_box[1]) + Vector3(0.0, float(label_box[2]) + 2.0, 0.0)
 	var cost: int = plan.cost
 	if not plan.valid and plan.reason != "":
 		_cost_label.text = plan.reason
@@ -374,6 +444,22 @@ func _update_preview() -> void:
 		_cost_label.modulate = Color.WHITE
 
 
+## A thin white bar along the front edge of a big building's ghost, so the
+## player can see which way it will face.
+func _show_front_line(anchor: Vector2i, size: Vector2i) -> void:
+	var angle: float = CityGrid.facing_for_rotation(_rotation)
+	var forward := Vector3(sin(angle), 0.0, cos(angle))
+	var half := Vector2(size.x * grid.cell_size * 0.5, size.y * grid.cell_size * 0.5)
+	var along_x: bool = absf(forward.z) > 0.5  # The front edge runs along x.
+	var depth: float = half.y if along_x else half.x
+	_front_line.visible = true
+	# Just outside the ghost, so the see-through box doesn't wash it out.
+	_front_line.scale = Vector3(half.x * 2.0 if along_x else FRONT_LINE_WIDTH, 0.25,
+		FRONT_LINE_WIDTH if along_x else half.y * 2.0)
+	_front_line.position = grid.area_to_world(anchor, size) + forward * (depth + FRONT_LINE_WIDTH * 0.5 + 0.1) \
+		+ Vector3(0.0, 0.2, 0.0)
+
+
 func _ghost_height(cell: Vector2i) -> float:
 	if current_tool == Tool.BULLDOZE:
 		var building: Building = grid.get_building(cell)
@@ -383,7 +469,7 @@ func _ghost_height(cell: Vector2i) -> float:
 	if current_tool == Tool.PARK:
 		return 1.0
 	var type: BuildingType = type_for_tool(current_tool)
-	if type != null and type.kind >= BuildingType.Kind.SCHOOL:
+	if type != null and (type.kind >= BuildingType.Kind.SCHOOL or type.is_multi_cell()):
 		return Building.LEVEL_HEIGHT * type.height_levels
 	return Building.LEVEL_HEIGHT
 

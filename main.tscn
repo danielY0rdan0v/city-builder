@@ -1,4 +1,4 @@
-[gd_scene load_steps=20 format=3]
+[gd_scene load_steps=21 format=3]
 
 [ext_resource type="Script" path="res://scripts/camera_rig.gd" id="1_rig"]
 [ext_resource type="Shader" path="res://shaders/ground_grid.gdshader" id="2_grid"]
@@ -28,6 +28,7 @@
 [ext_resource type="Script" path="res://bank/bank.gd" id="26_bank"]
 [ext_resource type="Resource" path="res://bank/bank_config.tres" id="27_bank_config"]
 [ext_resource type="Resource" path="res://milestones/milestones.tres" id="28_milestones"]
+[ext_resource type="Resource" path="res://data/apartment.tres" id="29_apartment"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
 sky_top_color = Color(0.36, 0.56, 0.82, 1)
@@ -135,6 +136,7 @@ university_type = ExtResource("15_university")
 city_hall_type = ExtResource("16_city_hall")
 police_type = ExtResource("17_police")
 fire_type = ExtResource("18_fire")
+apartment_type = ExtResource("29_apartment")
 
 [node name="Traffic" type="Node3D" parent="." node_paths=PackedStringArray("simulation", "grid")]
 script = ExtResource("22_traffic")

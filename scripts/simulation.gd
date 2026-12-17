@@ -553,14 +553,13 @@ func _compute_traffic(homes: Array[Building], factories: Array[Building], office
 	var passing := PackedFloat32Array()
 	passing.resize(cell_count)
 	var order := PackedInt32Array()
-	var neighbors := PackedInt32Array([0, 0, 0, 0])
 
 	for group: Array[Building] in [factories, offices]:
 		for workplace: Building in group:
 			if not workplace.connected or workplace.occupants == 0:
 				continue
-			_fill_neighbors(neighbors, workplace.cell.y * size + workplace.cell.x, size)
-			for index: int in neighbors:
+			# Every road along the building's edges (8 of them for a 2 x 2).
+			for index: int in workplace.around:
 				if index >= 0 and capacity[index] > 0 and dist[index] == -1:
 					dist[index] = 0
 					order.append(index)
@@ -600,8 +599,7 @@ func _compute_traffic(homes: Array[Building], factories: Array[Building], office
 			continue
 		commuters += home.occupants
 		var best: int = -1
-		_fill_neighbors(neighbors, home.cell.y * size + home.cell.x, size)
-		for index: int in neighbors:
+		for index: int in home.around:
 			if index >= 0 and dist[index] >= 0 and (best == -1 or dist[index] < dist[best]):
 				best = index
 		if best == -1:
@@ -639,15 +637,6 @@ func _compute_traffic(homes: Array[Building], factories: Array[Building], office
 	traffic_next = next_cell
 	traffic_load = passing
 	traffic_changed.emit()
-
-
-## Writes the grid indexes of the 4 cells around `index` into `out` (-1 = off the map).
-func _fill_neighbors(out: PackedInt32Array, index: int, size: int) -> void:
-	var x: int = index % size
-	out[0] = index + 1 if x < size - 1 else -1
-	out[1] = index - 1 if x > 0 else -1
-	out[2] = index + size if index + size < size * size else -1
-	out[3] = index - size if index - size >= 0 else -1
 
 
 # --- Government -------------------------------------------------------------
@@ -812,7 +801,8 @@ func homes_served_by(service: Building, homes: Array[Building]) -> Array[Buildin
 			if not in_reach(Vector2i(dx, dy), radius):
 				continue
 			var other: Building = grid.get_building(service.cell + Vector2i(dx, dy))
-			if other != null and other.is_home():
+			# A big home covers several cells: add it once.
+			if other != null and other.is_home() and (not other.is_multi_cell() or not result.has(other)):
 				result.append(other)
 	return result
 

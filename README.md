@@ -6,11 +6,11 @@ The full design is in [`docs/city-builder-prototype.md`](docs/city-builder-proto
 
 ## Play it (Windows)
 
-**[Download City Builder for Windows, with endless mode and the bank](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-endless-bank-windows.zip)** (newest version, phase 10, 39 MB zip)
+**[Download City Builder for Windows, with 2×2 apartment blocks](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-multi-cell-windows.zip)** (newest version, phase 11, 39 MB zip)
 
-![The bank window](docs/screenshots/bank/bank_window.png)
+![Placing an apartment block](docs/screenshots/multi-cell/apt_ghost.png)
 
-Older versions: [phase 9, per-home happiness](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-happiness-windows.zip), [phase 8, build menu](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-build-menu-windows.zip), [phase 7, Kenney look with the old toolbar](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-kenney-windows.zip), [simple block models](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-windows.zip)
+Older versions: [phase 10, endless mode and the bank](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-endless-bank-windows.zip), [phase 9, per-home happiness](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-happiness-windows.zip), [phase 8, build menu](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-build-menu-windows.zip), [phase 7, Kenney look with the old toolbar](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-kenney-windows.zip), [simple block models](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-windows.zip)
 
 1. Download the zip and unzip it.
 2. Double-click **CityBuilder.exe**. You don't need to install anything.
@@ -35,7 +35,8 @@ Controls: WASD to move, mouse wheel to zoom, Q/E to turn, B for the build menu, 
 | Zoom | Mouse wheel (20 m to 120 m high) |
 | Rotate 90° | Q / E |
 | Build menu | B or the Build button. Z / X switch tabs, Esc closes. Gamepad: Y, bumpers, D-pad, A, B |
-| Choose tool | 1 Road, 2 Home, 3 Factory, 4 Office, 5 Bulldoze (or a card in the build menu) |
+| Turn a big building | F (gamepad: right stick click) while placing it |
+| Choose tool | 1 Road, 2 Small house, 3 Factory, 4 Office, 5 Bulldoze (or a card in the build menu) |
 | Build | Left click (drag for roads and bulldozing) |
 | Cancel | Right click or Esc |
 | Pause | Space or the Pause button; ×1 and ×3 change the speed |
@@ -89,7 +90,9 @@ if you can't (or won't) borrow back above $0, the bank takes your city.
 
 - [x] **Phase 10: Endless mode, milestones and the bank** (branch `phase-10-endless-bank`, brief in [`docs/briefs/endless-bank.md`](docs/briefs/endless-bank.md)). The 1,000 people win is gone. Six milestones (Village, Small town, Town, City, Big city, Metropolis) each pay a one-time bonus, show a gold banner and raise the bank's loan limit ($5,000 up to $1,000,000). Press M for the bank: up to 3 loans at once, 5% interest, 24 monthly payments, and early pay off of what is left. Debt now has 6 months of grace with warnings at 3, then a final notice that lets you open the bank or give up; with no room to borrow it is game over straight away. The game autosaves every 12 months to `user://autosave.json` (F10 loads it). Saves are now version 3; older saves load with the milestone that fits their population and no bonus. Tune it in `bank/bank_config.tres` and `milestones/*.tres`.
 
-Each phase branch includes all the phases before it, so `phase-10-endless-bank` is the newest full game.
+- [x] **Phase 11: Buildings bigger than one cell** (branch `phase-11-multi-cell`, brief in [`docs/briefs/multi-cell-buildings.md`](docs/briefs/multi-cell-buildings.md)). A building type now has a size in cells. Big buildings are stored under every cell they cover but counted once everywhere (upkeep, people, traffic, schools). Home is now called Small house, and the new **Apartment block** (2×2, $600, 30 / 55 / 80 people, unlocks at 300 people, $8 a month) sits in the Homes tab. While placing it, the ghost covers its whole footprint, a white bar marks its front, and F turns it. It needs a road along any edge; bulldozing any of its cells removes all of it and refunds $300 once. Saves are now version 4 and store each building's rotation; older saves still load.
+
+Each phase branch includes all the phases before it, so `phase-11-multi-cell` is the newest full game.
 
 ## Credits
 

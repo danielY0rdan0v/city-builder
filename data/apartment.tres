@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="BuildingType" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/building_type.gd" id="1_type"]
+
+[resource]
+script = ExtResource("1_type")
+id = &"apartment"
+display_name = "Apartment block"
+kind = 1
+cost = 600
+capacity = Array[int]([30, 55, 80])
+color = Color(0.45, 0.65, 0.95, 1)
+upkeep = 8
+needs_road = true
+size = Vector2i(2, 2)
+height_levels = 3.0
+category = 1
+description = "Big 2×2 block for 30 to 80 people."
+unlock_population = 300

@@ -146,6 +146,16 @@ static func parts_for(type: BuildingType, level: int, seed_value: int, road_mask
 	match type.kind:
 		BuildingType.Kind.ROAD:
 			return _road_parts(road_mask, type.traffic_capacity > 300)
+		BuildingType.Kind.HOME when type.is_multi_cell():
+			# Big homes: one larger model scaled over the whole footprint, on a
+			# pavement tile stretched to the footprint. Sizes are before turning.
+			var across: Vector2 = Vector2(type.size) * 4.0
+			base = part(STARTER + "pavement.glb")
+			if base.shape >= 0:
+				base.size = Vector3(across.x, 4.0, across.y)
+			var room: float = minf(across.x, across.y) - 0.6
+			main = fit(COMMERCIAL + ["building-i.glb", "building-l.glb", "building-m.glb"][clampi(level - 1, 0, 2)],
+				room, room)
 		BuildingType.Kind.HOME:
 			match level:
 				1:

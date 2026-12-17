@@ -61,7 +61,7 @@ func refresh() -> void:
 		close()  # bulldozed or burned down
 		return
 	var config: HappinessConfig = _simulation.happiness.config
-	_title_label.text = "Home · level %d · %d residents" % [home.level, home.occupants]
+	_title_label.text = "%s · level %d · %d residents" % [home.type.display_name, home.level, home.occupants]
 	_score_label.text = "Happiness %d" % roundi(home.happiness)
 	_score_label.add_theme_color_override("font_color", config.color_for(home.happiness))
 

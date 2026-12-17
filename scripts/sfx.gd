@@ -25,6 +25,18 @@ func play_thunk() -> void:
 	_thunk_player.play()
 
 
+## Soft click for turning a building before placing it: the thunk, higher and 6 dB quieter.
+func play_click() -> void:
+	if _click_player == null:
+		_click_player = _make_player(_thunk_player.stream as AudioStreamWAV)
+		_click_player.volume_db = _thunk_player.volume_db - 6.0
+	_click_player.pitch_scale = 1.8
+	_click_player.play()
+
+
+var _click_player: AudioStreamPlayer
+
+
 ## Light "chime" for a level-up.
 func play_chime() -> void:
 	_chime_player.pitch_scale = randf_range(0.97, 1.03)
