@@ -6,11 +6,11 @@ The full design is in [`docs/city-builder-prototype.md`](docs/city-builder-proto
 
 ## Play it (Windows)
 
-**[Download City Builder for Windows, with the slide-up build menu](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-build-menu-windows.zip)** (newest version, 39 MB zip)
+**[Download City Builder for Windows, with per-home happiness](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-happiness-windows.zip)** (newest version, phase 9, 39 MB zip)
 
-![The build menu over a small town](docs/screenshots/build-menu/build_menu_over_town.png)
+![Inspecting a home's happiness](docs/screenshots/happiness/inspect_panel_and_h_view.png)
 
-Older versions: [Kenney look with the old toolbar](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-kenney-windows.zip), [simple block models](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-windows.zip)
+Older versions: [phase 8, build menu](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-build-menu-windows.zip), [phase 7, Kenney look with the old toolbar](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-kenney-windows.zip), [simple block models](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-windows.zip)
 
 1. Download the zip and unzip it.
 2. Double-click **CityBuilder.exe**. You don't need to install anything.
@@ -78,11 +78,11 @@ it's game over.
 
 - [x] **Phase 7: Kenney City Kit look** (branch `phase-7-kenney-design`). Buildings and roads use free CC0 models by [Kenney](https://kenney.nl): the [City Kit (Commercial)](https://kenney.nl/assets/city-kit-commercial) for apartment blocks, shops, office towers and the government buildings, and the road, house, garage and park tiles from Kenney's [Starter Kit City Builder](https://github.com/KenneyNL/Starter-Kit-City-Builder). Roads pick the right straight, corner, T or crossing piece by themselves, and avenues get street lights. Homes start as small houses, then become apartment blocks and towers. Each model still has its own MultiMesh, so big cities stay fast. To go back to the block models, set `KenneyModels.enabled = false` in `scripts/kenney_models.gd`.
 
-- [x] **Build menu** (branch `claude/project-thread-22w79l`, brief in [`docs/briefs/build-menu.md`](docs/briefs/build-menu.md)). The 13-button toolbar is now a bottom bar with Build, Bulldoze, Land value and Traffic. Build (or B) slides up a panel with Roads, Homes, Work and Services tabs and one card per building, with a picture rendered from its real model, its cost and one line of text. Cards grey out when you can't afford them and show a lock with the reason when they are locked. The cards are made from the `.tres` files in `data/`, so a new building file gets a card by itself (set its Category and Description in the Inspector).
+- [x] **Phase 8: Build menu** (branch `phase-8-build-menu`, brief in [`docs/briefs/build-menu.md`](docs/briefs/build-menu.md)). The 13-button toolbar is now a bottom bar with Build, Bulldoze, Land value and Traffic. Build (or B) slides up a panel with Roads, Homes, Work and Services tabs and one card per building, with a picture rendered from its real model, its cost and one line of text. Cards grey out when you can't afford them and show a lock with the reason when they are locked. The cards are made from the `.tres` files in `data/`, so a new building file gets a card by itself (set its Category and Description in the Inspector).
 
-- [x] **Per-home happiness** (same branch, brief in [`docs/briefs/happiness.md`](docs/briefs/happiness.md)). Every home has a happiness score from 0 to 100: 50 plus 10 each for a park, school, police and fire station in reach, 5 for land value above 0.6, minus 20 for factory smoke, up to 20 for unemployment and 10 for a jammed commute. It moves at most 10 a month towards that target. Happy homes fill faster (x0.5 at 0, x1.5 at 100), level 2 homes need 70 to reach level 3, and below 30 one resident leaves each month. City happiness (the average) replaces attractiveness, and the top bar shows it with a smiley. Click a home to see the reasons, press H to colour homes red to green, and placing a park, school, police or fire station shows a ring of exactly the cells it will reach. Saves are now version 2; older saves load with every home at 50. Tune everything in `config/happiness_config.tres`.
+- [x] **Phase 9: Per-home happiness** (branch `phase-9-happiness`, brief in [`docs/briefs/happiness.md`](docs/briefs/happiness.md)). Every home has a happiness score from 0 to 100: 50 plus 10 each for a park, school, police and fire station in reach, 5 for land value above 0.6, minus 20 for factory smoke, up to 20 for unemployment and 10 for a jammed commute. It moves at most 10 a month towards that target. Happy homes fill faster (x0.5 at 0, x1.5 at 100), level 2 homes need 70 to reach level 3, and below 30 one resident leaves each month. City happiness (the average) replaces attractiveness, and the top bar shows it with a smiley. Click a home to see the reasons, press H to colour homes red to green, and placing a park, school, police or fire station shows a ring of exactly the cells it will reach. Saves are now version 2; older saves load with every home at 50. Tune everything in `config/happiness_config.tres`.
 
-Each phase branch includes all the phases before it, so the build menu branch `claude/project-thread-22w79l` is the newest full game.
+Each phase branch includes all the phases before it, so `phase-9-happiness` is the newest full game.
 
 ## Credits
 
