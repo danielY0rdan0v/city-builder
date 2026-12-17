@@ -6,11 +6,17 @@ The full design is in [`docs/city-builder-prototype.md`](docs/city-builder-proto
 
 ## Play it (Windows)
 
-**[Download City Builder for Windows](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-windows.zip)** (37 MB zip)
+**[Download City Builder for Windows, with the Kenney City Kit look](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-kenney-windows.zip)** (newest version, 39 MB zip)
+
+![The Kenney City Kit look](https://github.com/danielY0rdan0v/city-builder/raw/phase-7-kenney-design/docs/screenshots/phase-7/k_2_town_wide.png)
+
+Older version with the simple block models: [CityBuilder-windows.zip](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-windows.zip)
 
 1. Download the zip and unzip it.
 2. Double-click **CityBuilder.exe**. You don't need to install anything.
 3. If Windows says "Windows protected your PC", click **More info → Run anyway**.
+
+3D models by Kenney (www.kenney.nl), CC0. The newest code is on the `phase-7-kenney-design` branch.
 
 Controls: WASD to move, mouse wheel to zoom, Q/E to turn, 1 for roads, 2 for homes. Reach 1,000 people to win.
 
