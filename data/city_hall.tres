@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="BuildingType" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/building_type.gd" id="1_type"]
+
+[resource]
+script = ExtResource("1_type")
+id = &"city_hall"
+display_name = "City hall"
+kind = 7
+cost = 1500
+capacity = Array[int]([])
+color = Color(0.95, 0.93, 0.85, 1)
+upkeep = 30
+needs_road = true
+service_radius = 0
+height_levels = 2.5
+unlock_population = 150
+requires_city_hall = false
+unique = true

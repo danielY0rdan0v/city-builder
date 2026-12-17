@@ -15,6 +15,9 @@
 [ext_resource type="Script" path="res://scripts/land_value_overlay.gd" id="13_overlay"]
 [ext_resource type="Resource" path="res://data/school.tres" id="14_school"]
 [ext_resource type="Resource" path="res://data/university.tres" id="15_university"]
+[ext_resource type="Resource" path="res://data/city_hall.tres" id="16_city_hall"]
+[ext_resource type="Resource" path="res://data/police.tres" id="17_police"]
+[ext_resource type="Resource" path="res://data/fire.tres" id="18_fire"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
 sky_top_color = Color(0.36, 0.56, 0.82, 1)
@@ -93,6 +96,7 @@ script = ExtResource("3_grid")
 script = ExtResource("4_sim")
 grid = NodePath("../CityGrid")
 sfx = NodePath("../Sfx")
+city_hall_type = ExtResource("16_city_hall")
 
 [node name="Builder" type="Node3D" parent="." node_paths=PackedStringArray("grid", "simulation", "camera", "sfx")]
 script = ExtResource("5_builder")
@@ -107,6 +111,9 @@ office_type = ExtResource("10_office")
 park_type = ExtResource("12_park")
 school_type = ExtResource("14_school")
 university_type = ExtResource("15_university")
+city_hall_type = ExtResource("16_city_hall")
+police_type = ExtResource("17_police")
+fire_type = ExtResource("18_fire")
 
 [node name="HUD" parent="." node_paths=PackedStringArray("simulation", "builder", "land_value_overlay") instance=ExtResource("11_hud")]
 simulation = NodePath("../Simulation")

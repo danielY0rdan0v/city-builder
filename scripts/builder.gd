@@ -5,7 +5,7 @@ extends Node3D
 
 signal tool_changed(tool: Tool)
 
-enum Tool { NONE, ROAD, HOME, FACTORY, OFFICE, BULLDOZE, PARK, SCHOOL, UNIVERSITY }
+enum Tool { NONE, ROAD, HOME, FACTORY, OFFICE, BULLDOZE, PARK, SCHOOL, UNIVERSITY, CITY_HALL, POLICE, FIRE }
 
 @export var grid: CityGrid
 @export var simulation: Simulation
@@ -20,6 +20,9 @@ enum Tool { NONE, ROAD, HOME, FACTORY, OFFICE, BULLDOZE, PARK, SCHOOL, UNIVERSIT
 @export var park_type: BuildingType
 @export var school_type: BuildingType
 @export var university_type: BuildingType
+@export var city_hall_type: BuildingType
+@export var police_type: BuildingType
+@export var fire_type: BuildingType
 
 @export_group("Rules")
 ## Share of the cost you get back when you bulldoze something.
@@ -109,6 +112,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		set_tool(Tool.SCHOOL)
 	elif event.is_action_pressed("tool_university"):
 		set_tool(Tool.UNIVERSITY)
+	elif event.is_action_pressed("tool_city_hall"):
+		set_tool(Tool.CITY_HALL)
+	elif event.is_action_pressed("tool_police"):
+		set_tool(Tool.POLICE)
+	elif event.is_action_pressed("tool_fire"):
+		set_tool(Tool.FIRE)
 	elif event.is_action_pressed("cancel"):
 		_cancel()
 	elif event is InputEventMouseButton:
@@ -203,15 +212,19 @@ func _evaluate(cells: Array[Vector2i]) -> Dictionary:
 			result.cost = acting.size() * road_type.cost
 			if acting.is_empty():
 				result.reason = "Taken"
-		Tool.HOME, Tool.FACTORY, Tool.OFFICE, Tool.PARK, Tool.SCHOOL, Tool.UNIVERSITY:
+		Tool.HOME, Tool.FACTORY, Tool.OFFICE, Tool.PARK, Tool.SCHOOL, Tool.UNIVERSITY, \
+				Tool.CITY_HALL, Tool.POLICE, Tool.FIRE:
 			var cell: Vector2i = cells[0]
-			if not grid.is_free(cell):
+			var locked: String = simulation.unlock_problem(type_for_tool(current_tool))
+			if locked != "":
+				result.reason = locked
+			elif not grid.is_free(cell):
 				result.reason = "Taken"
-			elif _tool_type().needs_road and not grid.touches_road(cell):
+			elif type_for_tool(current_tool).needs_road and not grid.touches_road(cell):
 				result.reason = "Needs a road"
 			else:
 				acting.append(cell)
-			result.cost = _tool_type().cost
+			result.cost = type_for_tool(current_tool).cost
 		Tool.BULLDOZE:
 			for cell: Vector2i in cells:
 				var building: Building = grid.get_building(cell)
@@ -242,15 +255,16 @@ func _apply(cells: Array[Vector2i]) -> void:
 	else:
 		if not simulation.spend(plan.cost):
 			return
-		var type: BuildingType = _tool_type()
+		var type: BuildingType = type_for_tool(current_tool)
 		for cell: Vector2i in acting:
 			grid.place(type, cell)
 	if sfx != null:
 		sfx.play_thunk()
 
 
-func _tool_type() -> BuildingType:
-	match current_tool:
+## The building type a tool places, or null for tools like Bulldoze.
+func type_for_tool(tool: Tool) -> BuildingType:
+	match tool:
 		Tool.ROAD:
 			return road_type
 		Tool.HOME:
@@ -265,6 +279,12 @@ func _tool_type() -> BuildingType:
 			return school_type
 		Tool.UNIVERSITY:
 			return university_type
+		Tool.CITY_HALL:
+			return city_hall_type
+		Tool.POLICE:
+			return police_type
+		Tool.FIRE:
+			return fire_type
 	return null
 
 
@@ -280,7 +300,7 @@ func _update_preview() -> void:
 		_outline.position = grid.cell_to_world(_hover_cell)
 
 	var show_ghosts: bool = current_tool != Tool.NONE and (_hover_on_map or _dragging)
-	var tool_type: BuildingType = _tool_type()
+	var tool_type: BuildingType = type_for_tool(current_tool)
 	_range_disc.visible = show_ghosts and tool_type != null and tool_type.service_radius > 0
 	if _range_disc.visible:
 		var radius: float = (tool_type.service_radius + 0.5) * grid.cell_size
@@ -333,8 +353,9 @@ func _ghost_height(cell: Vector2i) -> float:
 		return Building.ROAD_HEIGHT + 0.08
 	if current_tool == Tool.PARK:
 		return 1.0
-	if current_tool == Tool.SCHOOL or current_tool == Tool.UNIVERSITY:
-		return Building.LEVEL_HEIGHT * _tool_type().height_levels
+	var type: BuildingType = type_for_tool(current_tool)
+	if type != null and type.kind >= BuildingType.Kind.SCHOOL:
+		return Building.LEVEL_HEIGHT * type.height_levels
 	return Building.LEVEL_HEIGHT
 
 

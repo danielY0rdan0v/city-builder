@@ -10,6 +10,8 @@ signal game_over()
 signal game_won()
 ## Sent whenever land value changes. One value (0 to 1) per cell, row by row.
 signal land_value_changed(values: PackedFloat32Array)
+## Short news for the player, for example "A fire destroyed a home".
+signal city_event(text: String)
 
 enum State { PLAYING, PAUSED, GAME_OVER, WON }
 
@@ -58,6 +60,16 @@ enum State { PLAYING, PAUSED, GAME_OVER, WON }
 @export var tax_bonus_educated: int = 1
 @export var tax_bonus_graduate: int = 1
 
+@export_group("Government")
+## A city hall adds this share to all tax income.
+@export_range(0.0, 1.0) var city_hall_tax_bonus: float = 0.1
+## Crime and fires only start once the city has this many people.
+@export var services_needed_from_population: int = 200
+## Chance per month that a building of level 2 or more without fire cover burns down.
+@export_range(0.0, 0.1) var fire_chance: float = 0.004
+## Gets an "unlocked!" message when the city is big enough.
+@export var city_hall_type: BuildingType
+
 var money: int = 0
 var month: int = 1
 var population: int = 0
@@ -80,6 +92,13 @@ var land_value := PackedFloat32Array()
 var _land_value_dirty: bool = false
 var educated: int = 0
 var graduates: int = 0
+## Share of homes inside a police station's range (1 while the city is small).
+var safety: float = 1.0
+var has_city_hall: bool = false
+var rng := RandomNumberGenerator.new()
+var _police_cover: Dictionary[Vector2i, bool] = {}
+var _fire_cover: Dictionary[Vector2i, bool] = {}
+var _announced_unlocks: Dictionary[StringName, bool] = {}
 var _timer: Timer
 
 
@@ -243,6 +262,10 @@ func run_month() -> void:
 		if has_smoke(home.cell):
 			_smoky_homes[home] = true
 
+	_police_cover = _coverage(city.government, BuildingType.Kind.POLICE)
+	_fire_cover = _coverage(city.government, BuildingType.Kind.FIRE)
+	safety = _compute_safety(homes)
+
 	# 2. Demand. (Attractiveness first, because moving in uses it.)
 	_update_demand(city)
 	attractiveness = _compute_attractiveness(homes, factories, offices)
@@ -281,6 +304,8 @@ func run_month() -> void:
 			resident_tax += home.occupants * tax_per_resident * (0.75 + 0.5 * get_land_value(home.cell))
 			resident_tax += home.educated * tax_bonus_educated + home.graduates * tax_bonus_graduate
 	var income: int = roundi(resident_tax) + filled_jobs * tax_per_job
+	if has_city_hall:
+		income = roundi(income * (1.0 + city_hall_tax_bonus))
 	var upkeep: int = 0
 	for building: Building in grid.get_all_buildings():
 		upkeep += building.type.upkeep
@@ -290,9 +315,13 @@ func run_month() -> void:
 	# 7. Level-ups.
 	var level_ups: int = _level_up(homes, factories, offices)
 
+	# 7b. Fires in buildings that no fire station covers.
+	_start_fires(homes, factories, offices)
+
 	# 8. Lose and win.
 	_months_in_debt = _months_in_debt + 1 if money < 0 else 0
 	month += 1
+	_announce_unlocks()
 	_emit_stats(change, income, upkeep, level_ups)
 	money_changed.emit(money)
 
@@ -314,6 +343,7 @@ func _count() -> Dictionary:
 	var roads: int = 0
 	var parks: int = 0
 	var services: Array[Building] = []
+	var government: Array[Building] = []
 	factory_jobs = 0
 	office_jobs = 0
 	for building: Building in grid.get_all_buildings():
@@ -332,8 +362,11 @@ func _count() -> Dictionary:
 				parks += 1
 			BuildingType.Kind.SCHOOL, BuildingType.Kind.UNIVERSITY:
 				services.append(building)
+			BuildingType.Kind.CITY_HALL, BuildingType.Kind.POLICE, BuildingType.Kind.FIRE:
+				government.append(building)
 	population = _sum_occupants(homes)
-	return {"homes": homes, "factories": factories, "offices": offices, "roads": roads, "parks": parks, "services": services}
+	return {"homes": homes, "factories": factories, "offices": offices, "roads": roads, "parks": parks,
+		"services": services, "government": government}
 
 
 func _update_demand(_city: Dictionary) -> void:
@@ -344,8 +377,8 @@ func _update_demand(_city: Dictionary) -> void:
 	demand_offices = clampf((people * 0.4 - float(office_jobs)) / 40.0, -1.0, 1.0)
 
 
-## 0.4 + 0.2 × (share of homes without smoke) + 0.2 × (share of buildings with a road)
-## + 0.2 × (average land value of homes).
+## 0.4 + 0.15 × (share of homes without smoke) + 0.15 × (share of buildings with a road)
+## + 0.15 × (average land value of homes) + 0.15 × safety.
 func _compute_attractiveness(homes: Array[Building], factories: Array[Building], offices: Array[Building]) -> float:
 	var clean_share: float = 1.0
 	if not homes.is_empty():
@@ -368,7 +401,7 @@ func _compute_attractiveness(homes: Array[Building], factories: Array[Building],
 		for home: Building in homes:
 			total += get_land_value(home.cell)
 		average_land_value = total / homes.size()
-	return 0.4 + 0.2 * clean_share + 0.2 * connected_share + 0.2 * average_land_value
+	return 0.4 + 0.15 * (clean_share + connected_share + average_land_value + safety)
 
 
 func has_smoke(cell: Vector2i) -> bool:
@@ -432,6 +465,81 @@ func can_level_up(building: Building) -> bool:
 	if building.is_home() and building.level == 2 and get_land_value(building.cell) < land_value_for_level_3:
 		return false
 	return true
+
+
+# --- Government -------------------------------------------------------------
+
+## Can this type be built right now? Returns "" if yes, or the reason why not.
+func unlock_problem(type: BuildingType) -> String:
+	if population < type.unlock_population:
+		return "Needs %d people" % type.unlock_population
+	if type.requires_city_hall and not _city_has(BuildingType.Kind.CITY_HALL):
+		return "Build a city hall first"
+	if type.unique:
+		for building: Building in grid.get_all_buildings():
+			if building.type == type:
+				return "Only one allowed"
+	return ""
+
+
+func _city_has(kind: BuildingType.Kind) -> bool:
+	for building: Building in grid.get_all_buildings():
+		if building.type.kind == kind:
+			return true
+	return false
+
+
+func is_covered_by_police(cell: Vector2i) -> bool:
+	return _police_cover.has(cell)
+
+
+func is_covered_by_fire(cell: Vector2i) -> bool:
+	return _fire_cover.has(cell)
+
+
+## All cells within range of a connected station of this kind.
+func _coverage(government: Array[Building], kind: BuildingType.Kind) -> Dictionary[Vector2i, bool]:
+	var covered: Dictionary[Vector2i, bool] = {}
+	has_city_hall = false
+	for building: Building in government:
+		if building.type.kind == BuildingType.Kind.CITY_HALL:
+			has_city_hall = true
+		if building.type.kind != kind or not building.connected:
+			continue
+		var radius: int = building.type.service_radius
+		for dx: int in range(-radius, radius + 1):
+			for dy: int in range(-radius, radius + 1):
+				if dx * dx + dy * dy <= radius * radius:
+					covered[building.cell + Vector2i(dx, dy)] = true
+	return covered
+
+
+func _compute_safety(homes: Array[Building]) -> float:
+	if population < services_needed_from_population or homes.is_empty():
+		return 1.0
+	var safe: int = 0
+	for home: Building in homes:
+		if _police_cover.has(home.cell):
+			safe += 1
+	return float(safe) / homes.size()
+
+
+func _start_fires(homes: Array[Building], factories: Array[Building], offices: Array[Building]) -> void:
+	if population < services_needed_from_population:
+		return
+	for building: Building in _join(homes, factories, offices):
+		if building.level < 2 or _fire_cover.has(building.cell):
+			continue
+		if rng.randf() < fire_chance:
+			city_event.emit("A fire destroyed a %s. Build a fire station nearby!" % building.type.display_name.to_lower())
+			grid.remove(building.cell)
+
+
+func _announce_unlocks() -> void:
+	var type: BuildingType = city_hall_type
+	if type != null and not _announced_unlocks.has(type.id) and population >= type.unlock_population:
+		_announced_unlocks[type.id] = true
+		city_event.emit("%s unlocked!" % type.display_name)
 
 
 func educated_share() -> float:
@@ -533,4 +641,6 @@ func _emit_stats(money_change: int, income: int = 0, upkeep: int = 0, level_ups:
 		"months_in_debt": _months_in_debt,
 		"educated": educated,
 		"graduates": graduates,
+		"safety": safety,
+		"has_city_hall": has_city_hall,
 	})

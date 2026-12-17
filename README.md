@@ -26,6 +26,7 @@ The full design is in [`docs/city-builder-prototype.md`](docs/city-builder-proto
 | Park | 6 |
 | Land value view | L (or the toolbar button) |
 | School / University | 7 / 8 |
+| City hall / Police / Fire station | 9 / 0 / - |
 
 ## How to play
 
@@ -50,6 +51,7 @@ it's game over.
 
 - [x] **Phase 2: Parks and land value** (branch `phase-2-parks`). Parks cost $150 and $3 a month, need no road, and raise land value within 4 cells. Factory smoke lowers it. Homes on valuable land pay up to 25% more tax, and level 3 homes need land value of at least 60%. Press L to see land value on the map (red = low, yellow = medium, blue = high).
 - [x] **Phase 3: Education** (branch `phase-3-education`). Schools ($800, $20 a month) teach up to 60 uneducated residents within 8 cells, and about 15% of them finish each month. A university ($2,000, $50 a month) serves the whole city: up to 120 educated residents, and 10% graduate each month. Educated residents pay $1 more tax, and graduates pay $1 more on top of that. Offices need 30% of people educated to reach level 2, and 15% graduates to reach level 3.
+- [x] **Phase 4: Government** (branch `phase-4-government`). The city hall ($1,500, $30 a month) unlocks at 150 people, adds 10% to all taxes, and only one can be built. It unlocks police and fire stations ($600 and $15 a month each, 10-cell range). Once the city has 200 people, homes outside police range lower the city's safety and attractiveness. Level 2+ buildings outside fire range have a small chance each month to burn down. Locked buttons are greyed out, and their tooltip says why.
 
 ## Project layout
 

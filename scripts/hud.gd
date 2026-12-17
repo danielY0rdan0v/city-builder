@@ -40,6 +40,9 @@ func _ready() -> void:
 		Builder.Tool.PARK: %ParkButton,
 		Builder.Tool.SCHOOL: %SchoolButton,
 		Builder.Tool.UNIVERSITY: %UniversityButton,
+		Builder.Tool.CITY_HALL: %CityHallButton,
+		Builder.Tool.POLICE: %PoliceButton,
+		Builder.Tool.FIRE: %FireButton,
 	}
 	var land_value_button: Button = %LandValueButton
 	land_value_button.pressed.connect(land_value_overlay.toggle)
@@ -59,6 +62,7 @@ func _ready() -> void:
 	simulation.time_state_changed.connect(_on_time_state_changed)
 	simulation.game_over.connect(_on_game_over)
 	simulation.game_won.connect(_on_game_won)
+	simulation.city_event.connect(show_event)
 	builder.tool_changed.connect(_on_tool_changed)
 
 	_end_panel.visible = false
@@ -75,6 +79,28 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_tool_button(tool: Builder.Tool) -> void:
 	# Clicking the active tool again puts it away.
 	builder.set_tool(Builder.Tool.NONE if builder.current_tool == tool else tool)
+
+
+## Greys out buttons for buildings the city can't build yet, with the reason as tooltip.
+func _update_locked_buttons() -> void:
+	for tool: Builder.Tool in _tool_buttons:
+		var type: BuildingType = builder.type_for_tool(tool)
+		if type == null:
+			continue
+		var problem: String = simulation.unlock_problem(type)
+		var button: Button = _tool_buttons[tool]
+		button.disabled = problem != "" and problem != "Only one allowed"
+		button.tooltip_text = problem if button.disabled else "$%s" % _group_digits(type.cost)
+
+
+## Shows a message under the top bar for a few seconds.
+func show_event(text: String) -> void:
+	var label: Label = %EventLabel
+	label.text = text
+	var tween: Tween = label.create_tween()
+	tween.tween_property(label, "modulate:a", 1.0, 0.2)
+	tween.tween_interval(3.5)
+	tween.tween_property(label, "modulate:a", 0.0, 0.6)
 
 
 func _on_tool_changed(tool: Builder.Tool) -> void:
@@ -109,6 +135,8 @@ func _on_month_passed(stats: Dictionary) -> void:
 	_info_label.text = "Jobs %d / %d    Attractiveness %d%%\nEducated %d%%    Graduates %d%%" % [
 		stats.filled_jobs, stats.factory_jobs + stats.office_jobs, roundi(stats.attractiveness * 100.0),
 		roundi(100.0 * stats.educated / people), roundi(100.0 * stats.graduates / people)]
+	_info_label.text += "    Safety %d%%" % roundi(stats.safety * 100.0)
+	_update_locked_buttons()
 	var change: int = stats.money_change
 	if change != 0:
 		_float_money_text(change)

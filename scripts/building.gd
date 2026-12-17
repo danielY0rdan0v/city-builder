@@ -70,9 +70,10 @@ func is_park() -> bool:
 	return type.kind == BuildingType.Kind.PARK
 
 
-## Schools and universities: they serve the people around them.
+## Schools, universities and government buildings: they serve the people around them.
 func is_service() -> bool:
-	return type.kind == BuildingType.Kind.SCHOOL or type.kind == BuildingType.Kind.UNIVERSITY
+	return type.kind in [BuildingType.Kind.SCHOOL, BuildingType.Kind.UNIVERSITY,
+		BuildingType.Kind.CITY_HALL, BuildingType.Kind.POLICE, BuildingType.Kind.FIRE]
 
 
 ## Makes sure educated and graduates never exceed the number of residents.

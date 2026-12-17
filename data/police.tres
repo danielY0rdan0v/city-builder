@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="BuildingType" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/building_type.gd" id="1_type"]
+
+[resource]
+script = ExtResource("1_type")
+id = &"police"
+display_name = "Police station"
+kind = 8
+cost = 600
+capacity = Array[int]([])
+color = Color(0.2, 0.3, 0.65, 1)
+upkeep = 15
+needs_road = true
+service_radius = 10
+height_levels = 1.5
+unlock_population = 0
+requires_city_hall = true
+unique = false

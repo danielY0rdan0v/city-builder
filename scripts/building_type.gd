@@ -4,7 +4,7 @@ extends Resource
 ## .tres file in res://data/, so you can change costs, sizes and colours in the
 ## Inspector without touching code.
 
-enum Kind { ROAD, HOME, FACTORY, OFFICE, PARK, SCHOOL, UNIVERSITY }
+enum Kind { ROAD, HOME, FACTORY, OFFICE, PARK, SCHOOL, UNIVERSITY, CITY_HALL, POLICE, FIRE }
 
 @export var id: StringName
 @export var display_name: String = ""
@@ -23,6 +23,14 @@ enum Kind { ROAD, HOME, FACTORY, OFFICE, PARK, SCHOOL, UNIVERSITY }
 @export var service_radius: int = 0
 ## Box height in building levels (1 level = 3 m). Used for buildings that don't level up.
 @export var height_levels: float = 1.0
+
+@export_group("Unlocks")
+## The city needs at least this many people before it can be built.
+@export var unlock_population: int = 0
+## If true, the city needs a city hall before this can be built.
+@export var requires_city_hall: bool = false
+## If true, only one can exist in the city.
+@export var unique: bool = false
 
 # Materials are made once per type and shared by every building of that type.
 var _material: StandardMaterial3D
