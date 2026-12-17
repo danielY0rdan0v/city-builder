@@ -218,6 +218,10 @@ focus_mode = 0
 toggle_mode = true
 text = "×3"
 
+[node name="BuildMenu" parent="Root" instance=ExtResource("2_build_menu")]
+unique_name_in_owner = true
+layout_mode = 1
+
 [node name="Toolbar" type="PanelContainer" parent="Root"]
 layout_mode = 1
 anchors_preset = 7
@@ -226,7 +230,7 @@ anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
 offset_left = -10.0
-offset_top = -72.0
+offset_top = -76.0
 offset_right = 10.0
 offset_bottom = -12.0
 grow_horizontal = 2
@@ -247,138 +251,39 @@ alignment = 1
 
 [node name="BuildButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(76, 40)
+custom_minimum_size = Vector2(110, 48)
 layout_mode = 2
 focus_mode = 0
 toggle_mode = true
 tooltip_text = "Open the build menu"
-text = "Build"
-
-[node name="RoadButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(76, 40)
-layout_mode = 2
-focus_mode = 0
-toggle_mode = true
-tooltip_text = "$10 per cell"
-text = "1 Road"
-
-[node name="AvenueButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(76, 40)
-layout_mode = 2
-focus_mode = 0
-toggle_mode = true
-tooltip_text = "$30 per cell. Carries 4 times more traffic. Drag over a road to upgrade it"
-text = "R Avenue"
-
-[node name="HomeButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(76, 40)
-layout_mode = 2
-focus_mode = 0
-toggle_mode = true
-tooltip_text = "$100"
-text = "2 Home"
-
-[node name="FactoryButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(76, 40)
-layout_mode = 2
-focus_mode = 0
-toggle_mode = true
-tooltip_text = "$300"
-text = "3 Factory"
-
-[node name="OfficeButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(76, 40)
-layout_mode = 2
-focus_mode = 0
-toggle_mode = true
-tooltip_text = "$400"
-text = "4 Office"
+text = "B  Build"
 
 [node name="BulldozeButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(76, 40)
+custom_minimum_size = Vector2(110, 48)
 layout_mode = 2
 focus_mode = 0
 toggle_mode = true
 tooltip_text = "Refunds half the cost"
-text = "5 Bulldoze"
-
-[node name="ParkButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(76, 40)
-layout_mode = 2
-focus_mode = 0
-toggle_mode = true
-tooltip_text = "$150, raises land value"
-text = "6 Park"
-
-[node name="SchoolButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(76, 40)
-layout_mode = 2
-focus_mode = 0
-toggle_mode = true
-tooltip_text = "$800, educates people nearby"
-text = "7 School"
-
-[node name="UniversityButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(76, 40)
-layout_mode = 2
-focus_mode = 0
-toggle_mode = true
-tooltip_text = "$2,000, makes graduates"
-text = "8 University"
-
-[node name="CityHallButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(76, 40)
-layout_mode = 2
-focus_mode = 0
-toggle_mode = true
-tooltip_text = "$1,500, +10% taxes. Needs 150 people"
-text = "9 City hall"
-
-[node name="PoliceButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(76, 40)
-layout_mode = 2
-focus_mode = 0
-toggle_mode = true
-tooltip_text = "$600, keeps homes within 10 cells safe"
-text = "0 Police"
-
-[node name="FireButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(76, 40)
-layout_mode = 2
-focus_mode = 0
-toggle_mode = true
-tooltip_text = "$600, stops fires within 10 cells"
-text = "- Fire"
+text = "5  Bulldoze"
 
 [node name="LandValueButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(76, 40)
+custom_minimum_size = Vector2(110, 48)
 layout_mode = 2
 focus_mode = 0
 toggle_mode = true
 tooltip_text = "Show land value on the map"
-text = "L Land value"
+text = "L  Land value"
 
 [node name="TrafficButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(76, 40)
+custom_minimum_size = Vector2(110, 48)
 layout_mode = 2
 focus_mode = 0
 toggle_mode = true
 tooltip_text = "Show how busy the roads are"
-text = "T Traffic"
+text = "T  Traffic"
 
 [node name="HintLabel" type="Label" parent="Root"]
 layout_mode = 1
@@ -388,9 +293,9 @@ anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
 offset_left = -330.0
-offset_top = -100.0
+offset_top = -104.0
 offset_right = 330.0
-offset_bottom = -76.0
+offset_bottom = -80.0
 grow_horizontal = 2
 grow_vertical = 0
 mouse_filter = 2
@@ -398,12 +303,8 @@ theme_override_colors/font_color = Color(1, 1, 1, 0.8)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.6)
 theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 13
-text = "WASD pan · wheel zoom · Q/E rotate · right click / Esc cancel · Space pause"
+text = "B build menu · Z/X tabs · WASD pan · wheel zoom · Q/E rotate · right click / Esc cancel · Space pause"
 horizontal_alignment = 1
-
-[node name="BuildMenu" parent="Root" instance=ExtResource("2_build_menu")]
-unique_name_in_owner = true
-layout_mode = 1
 
 [node name="EventLabel" type="Label" parent="Root"]
 unique_name_in_owner = true

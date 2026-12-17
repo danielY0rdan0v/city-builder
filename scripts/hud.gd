@@ -1,7 +1,7 @@
 class_name Hud
 extends CanvasLayer
 ## The on-screen interface: top bar (money, population, month, demand bars,
-## pause and speed), the toolbar along the bottom, and the win / game over panel.
+## pause and speed), the bottom bar (Build, Bulldoze, Land value, Traffic), the build menu, and the win / game over panel.
 ## It only listens to signals; it never asks the simulation for data every frame.
 
 @export var simulation: Simulation
@@ -36,18 +36,7 @@ var _shown_money: int = 0
 
 func _ready() -> void:
 	_tool_buttons = {
-		Builder.Tool.ROAD: %RoadButton,
-		Builder.Tool.AVENUE: %AvenueButton,
-		Builder.Tool.HOME: %HomeButton,
-		Builder.Tool.FACTORY: %FactoryButton,
-		Builder.Tool.OFFICE: %OfficeButton,
 		Builder.Tool.BULLDOZE: %BulldozeButton,
-		Builder.Tool.PARK: %ParkButton,
-		Builder.Tool.SCHOOL: %SchoolButton,
-		Builder.Tool.UNIVERSITY: %UniversityButton,
-		Builder.Tool.CITY_HALL: %CityHallButton,
-		Builder.Tool.POLICE: %PoliceButton,
-		Builder.Tool.FIRE: %FireButton,
 	}
 	var land_value_button: Button = %LandValueButton
 	land_value_button.pressed.connect(land_value_overlay.toggle)
@@ -61,8 +50,7 @@ func _ready() -> void:
 
 	_build_menu.setup(simulation, builder.sfx)
 	_build_button.pressed.connect(_build_menu.toggle)
-	_build_menu.visibility_changed.connect(
-		func() -> void: _build_button.set_pressed_no_signal(_build_menu.is_open()))
+	_build_menu.open_changed.connect(_build_button.set_pressed_no_signal)
 	_build_menu.building_chosen.connect(_on_building_chosen)
 
 	_pause_button.pressed.connect(simulation.toggle_pause)
@@ -108,18 +96,6 @@ func _on_building_chosen(type: BuildingType) -> void:
 	push_warning("No build tool places %s yet." % type.display_name)
 
 
-## Greys out buttons for buildings the city can't build yet, with the reason as tooltip.
-func _update_locked_buttons() -> void:
-	for tool: Builder.Tool in _tool_buttons:
-		var type: BuildingType = builder.type_for_tool(tool)
-		if type == null:
-			continue
-		var problem: String = simulation.unlock_problem(type)
-		var button: Button = _tool_buttons[tool]
-		button.disabled = problem != "" and problem != "Only one allowed"
-		button.tooltip_text = problem if button.disabled else "$%s" % _group_digits(type.cost)
-
-
 ## Shows a message under the top bar for a few seconds.
 func show_event(text: String) -> void:
 	var label: Label = %EventLabel
@@ -131,6 +107,10 @@ func show_event(text: String) -> void:
 
 
 func _on_tool_changed(tool: Builder.Tool) -> void:
+	# A shortcut key (like 2 for Home) while the menu is open starts placing,
+	# so the menu gets out of the way.
+	if tool != Builder.Tool.NONE:
+		_build_menu.close()
 	for key: Builder.Tool in _tool_buttons:
 		_tool_buttons[key].set_pressed_no_signal(key == tool)
 
@@ -163,7 +143,6 @@ func _on_month_passed(stats: Dictionary) -> void:
 		stats.filled_jobs, stats.factory_jobs + stats.office_jobs, roundi(stats.attractiveness * 100.0),
 		roundi(100.0 * stats.educated / people), roundi(100.0 * stats.graduates / people)]
 	_info_label.text += "\nSafety %d%%    Traffic %d%%" % [roundi(stats.safety * 100.0), roundi(stats.traffic * 100.0)]
-	_update_locked_buttons()
 	var change: int = stats.money_change
 	if change != 0:
 		_float_money_text(change)

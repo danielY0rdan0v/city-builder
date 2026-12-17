@@ -27,12 +27,35 @@ var available: bool = true
 const COST_COLOR := Color(0.55, 0.9, 0.55)
 const TOO_EXPENSIVE_COLOR := Color(1.0, 0.4, 0.35)
 
+## Hover grows the card a little; pressing squeezes it before the menu closes.
+const HOVER_SCALE := 1.04
+const PRESS_SCALE := 0.97
+
 static var _placeholder: Texture2D
+var _scale_tween: Tween
+var _hovered: bool = false
 static var _lock_texture: Texture2D
 
 
 func _ready() -> void:
 	_click_button.pressed.connect(_on_pressed)
+	_click_button.mouse_entered.connect(_set_hovered.bind(true))
+	_click_button.mouse_exited.connect(_set_hovered.bind(false))
+	_click_button.focus_entered.connect(_set_hovered.bind(true))
+	_click_button.focus_exited.connect(_set_hovered.bind(false))
+	# Scale around the middle of the card, not its top-left corner.
+	resized.connect(func() -> void: pivot_offset = size * 0.5)
+	# A 3 px white frame shows which card a gamepad has selected.
+	var focus_style := StyleBoxFlat.new()
+	focus_style.draw_center = false
+	focus_style.set_border_width_all(3)
+	focus_style.border_color = Color.WHITE
+	focus_style.set_corner_radius_all(6)
+	_click_button.add_theme_stylebox_override("focus", focus_style)
+
+
+func focus_card() -> void:
+	_click_button.grab_focus()
 
 
 ## Fills the card in. `icon` may be null: then a grey placeholder is shown.
@@ -72,10 +95,28 @@ func set_icon(icon: Texture2D) -> void:
 
 
 func _on_pressed() -> void:
-	if available:
-		chosen.emit(type)
-	else:
+	if not available:
 		denied.emit()
+		return
+	_tween_scale(PRESS_SCALE, 0.05)
+	_scale_tween.tween_callback(func() -> void:
+		scale = Vector2.ONE
+		chosen.emit(type))
+
+
+## Hover: grow to 1.04 and brighten 10%. Locked cards don't react.
+func _set_hovered(value: bool) -> void:
+	_hovered = value
+	var lit: bool = value and _lock_row != null and not _lock_row.visible
+	_tween_scale(HOVER_SCALE if lit else 1.0, 0.08)
+	self_modulate = Color(1.1, 1.1, 1.1) if lit else Color.WHITE
+
+
+func _tween_scale(target: float, duration: float) -> void:
+	if _scale_tween != null:
+		_scale_tween.kill()
+	_scale_tween = create_tween()
+	_scale_tween.tween_property(self, "scale", Vector2(target, target), duration)
 
 
 ## A small padlock, drawn in code so the project needs no image file.
