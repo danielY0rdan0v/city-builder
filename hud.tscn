@@ -72,7 +72,7 @@ theme_override_constants/margin_bottom = 8
 
 [node name="Row" type="HBoxContainer" parent="Root/TopBar/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 22
+theme_override_constants/separation = 14
 
 [node name="MoneyLabel" type="Label" parent="Root/TopBar/Margin/Row"]
 unique_name_in_owner = true
@@ -84,7 +84,7 @@ vertical_alignment = 1
 
 [node name="PopulationLabel" type="Label" parent="Root/TopBar/Margin/Row"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(130, 0)
+custom_minimum_size = Vector2(110, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "0 people"
@@ -92,7 +92,7 @@ vertical_alignment = 1
 
 [node name="MonthLabel" type="Label" parent="Root/TopBar/Margin/Row"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(90, 0)
+custom_minimum_size = Vector2(80, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "Month 1"
@@ -112,7 +112,7 @@ text = "Homes"
 
 [node name="HomesBar" type="ProgressBar" parent="Root/TopBar/Margin/Row/HomesDemand"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(120, 12)
+custom_minimum_size = Vector2(100, 12)
 layout_mode = 2
 mouse_filter = 2
 theme_override_styles/background = SubResource("bar_bg")
@@ -133,7 +133,7 @@ text = "Factories"
 
 [node name="FactoriesBar" type="ProgressBar" parent="Root/TopBar/Margin/Row/FactoriesDemand"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(120, 12)
+custom_minimum_size = Vector2(100, 12)
 layout_mode = 2
 mouse_filter = 2
 theme_override_styles/background = SubResource("bar_bg")
@@ -154,7 +154,7 @@ text = "Offices"
 
 [node name="OfficesBar" type="ProgressBar" parent="Root/TopBar/Margin/Row/OfficesDemand"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(120, 12)
+custom_minimum_size = Vector2(100, 12)
 layout_mode = 2
 mouse_filter = 2
 theme_override_styles/background = SubResource("bar_bg")
@@ -177,9 +177,25 @@ layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
 
+[node name="SaveButton" type="Button" parent="Root/TopBar/Margin/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(54, 0)
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Save the city (F5)"
+text = "Save"
+
+[node name="LoadButton" type="Button" parent="Root/TopBar/Margin/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(54, 0)
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Load the saved city (F9)"
+text = "Load"
+
 [node name="PauseButton" type="Button" parent="Root/TopBar/Margin/Row"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(64, 0)
+custom_minimum_size = Vector2(54, 0)
 layout_mode = 2
 focus_mode = 0
 toggle_mode = true
@@ -187,7 +203,7 @@ text = "Pause"
 
 [node name="Speed1Button" type="Button" parent="Root/TopBar/Margin/Row"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(64, 0)
+custom_minimum_size = Vector2(54, 0)
 layout_mode = 2
 focus_mode = 0
 toggle_mode = true
@@ -195,7 +211,7 @@ text = "×1"
 
 [node name="Speed3Button" type="Button" parent="Root/TopBar/Margin/Row"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(64, 0)
+custom_minimum_size = Vector2(54, 0)
 layout_mode = 2
 focus_mode = 0
 toggle_mode = true

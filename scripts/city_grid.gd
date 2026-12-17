@@ -12,9 +12,31 @@ const NEIGHBORS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0,
 @export var grid_size: int = 64
 ## Width of one cell in metres.
 @export var cell_size: float = 4.0
+## Draws all the buildings.
+@export var renderer: CityRenderer
 
 ## Which building stands on each cell. Empty cells are simply not in it.
 var buildings: Dictionary[Vector2i, Building] = {}
+## Monthly upkeep of everything on the map, kept up to date on every change.
+var total_upkeep: int = 0
+## The same buildings sorted by kind, so the simulation never has to search.
+## Index = BuildingType.Kind. Read only: change the city with place() and remove().
+var _by_kind: Array[Array] = []
+
+
+func _init() -> void:
+	for kind: int in BuildingType.Kind.size():
+		var list: Array[Building] = []
+		_by_kind.append(list)
+
+
+## Every building of one kind. Don't change the array you get back.
+func buildings_of_kind(kind: BuildingType.Kind) -> Array[Building]:
+	return _by_kind[kind]
+
+
+func count_of_kind(kind: BuildingType.Kind) -> int:
+	return _by_kind[kind].size()
 
 
 func is_in_bounds(cell: Vector2i) -> bool:
@@ -58,13 +80,16 @@ func has_kind_within(cell: Vector2i, radius: int, kind: BuildingType.Kind) -> bo
 	return false
 
 
-func place(type: BuildingType, cell: Vector2i) -> Building:
+func place(type: BuildingType, cell: Vector2i, play_pop: bool = true) -> Building:
 	assert(is_free(cell), "Tried to build on a cell that is taken or off the map.")
 	var building := Building.new()
-	building.setup(type, cell, cell_size)
+	building.setup(type, cell, renderer, _facing_for(cell))
 	building.position = cell_to_world(cell)
 	buildings[cell] = building
+	_by_kind[type.kind].append(building)
+	total_upkeep += type.upkeep
 	add_child(building)
+	building.show_in_world(play_pop)
 	if building.is_road():
 		_refresh_neighbors(cell)
 	else:
@@ -78,10 +103,34 @@ func remove(cell: Vector2i) -> void:
 	if building == null:
 		return
 	buildings.erase(cell)
+	_by_kind[building.type.kind].erase(building)
+	total_upkeep -= building.type.upkeep
+	building.hide_from_world()
 	if building.is_road():
 		_refresh_neighbors(cell)
 	building_removed.emit(building)
 	building.queue_free()
+
+
+## Removes everything at once (used when loading a saved game).
+func clear() -> void:
+	for cell: Vector2i in buildings.keys():
+		var building: Building = buildings[cell]
+		building.hide_from_world()
+		building.queue_free()
+	buildings.clear()
+	for list: Array in _by_kind:
+		list.clear()
+	total_upkeep = 0
+
+
+## Angle that turns a model's front towards a neighbouring road (or a random side).
+func _facing_for(cell: Vector2i) -> float:
+	for offset: Vector2i in NEIGHBORS:
+		var neighbor: Building = get_building(cell + offset)
+		if neighbor != null and neighbor.is_road():
+			return atan2(float(offset.x), float(offset.y))
+	return PI * 0.5 * ((cell.x + cell.y) % 4)
 
 
 func get_all_buildings() -> Array[Building]:

@@ -262,6 +262,16 @@ func _apply(cells: Array[Vector2i]) -> void:
 		sfx.play_thunk()
 
 
+## Every building type the player can build.
+func all_types() -> Array[BuildingType]:
+	var types: Array[BuildingType] = []
+	for tool: int in Tool.values():
+		var type: BuildingType = type_for_tool(tool)
+		if type != null:
+			types.append(type)
+	return types
+
+
 ## The building type a tool places, or null for tools like Bulldoze.
 func type_for_tool(tool: Tool) -> BuildingType:
 	match tool:

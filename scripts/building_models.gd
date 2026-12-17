@@ -1,0 +1,142 @@
+class_name BuildingModels
+extends RefCounted
+## Simple placeholder "models" built from a few basic shapes (boxes, roofs,
+## cylinders and spheres). Each model is a list of parts. Sizes are in metres
+## for a 4 m cell; the renderer scales them if the cell size is different.
+##
+## A part is a Dictionary: { shape, size: Vector3, offset: Vector3, color: Color,
+## tint: bool }. "offset" is the centre of the part. If "tint" is true the part
+## uses the building type's own colour (and goes grey when the road is lost).
+
+enum Shape { BOX, ROOF, CYLINDER, SPHERE }
+
+const ROOF_RED := Color(0.62, 0.24, 0.2)
+const ROOF_GREY := Color(0.45, 0.45, 0.5)
+const DOOR := Color(0.35, 0.24, 0.16)
+const GLASS := Color(0.75, 0.88, 0.98)
+const METAL := Color(0.55, 0.56, 0.6)
+const TRUNK := Color(0.4, 0.28, 0.18)
+const LEAVES := Color(0.16, 0.45, 0.18)
+const WHITE := Color(0.95, 0.95, 0.92)
+
+
+static func part(shape: Shape, size: Vector3, offset: Vector3, color: Color = Color.WHITE, tint: bool = false) -> Dictionary:
+	return {"shape": shape, "size": size, "offset": offset, "color": color, "tint": tint}
+
+
+## Body part in the type colour. y is the bottom of the part.
+static func body(size: Vector3, x: float = 0.0, y: float = 0.0, z: float = 0.0) -> Dictionary:
+	return part(Shape.BOX, size, Vector3(x, y + size.y * 0.5, z), Color.WHITE, true)
+
+
+static func box(size: Vector3, color: Color, x: float = 0.0, y: float = 0.0, z: float = 0.0) -> Dictionary:
+	return part(Shape.BOX, size, Vector3(x, y + size.y * 0.5, z), color)
+
+
+static func roof(size: Vector3, color: Color, y: float) -> Dictionary:
+	return part(Shape.ROOF, size, Vector3(0.0, y + size.y * 0.5, 0.0), color)
+
+
+static func cylinder(diameter: float, height: float, color: Color, x: float, y: float, z: float) -> Dictionary:
+	return part(Shape.CYLINDER, Vector3(diameter, height, diameter), Vector3(x, y + height * 0.5, z), color)
+
+
+static func sphere(diameter: float, color: Color, x: float, y: float, z: float, squash: float = 1.0) -> Dictionary:
+	return part(Shape.SPHERE, Vector3(diameter, diameter * squash, diameter), Vector3(x, y, z), color)
+
+
+## The parts for one building type at one level. The front of every model faces +z
+## (the renderer turns the model so the front faces the road).
+## `seed_value` makes small random differences, such as where park trees stand.
+static func parts_for(type: BuildingType, level: int, seed_value: int) -> Array[Dictionary]:
+	var p: Array[Dictionary] = []
+	match type.kind:
+		BuildingType.Kind.ROAD:
+			p.append(body(Vector3(4.0, 0.12, 4.0)))
+		BuildingType.Kind.HOME:
+			match level:
+				1:
+					p.append(body(Vector3(2.6, 2.0, 2.4)))
+					p.append(roof(Vector3(2.9, 1.2, 2.7), ROOF_RED, 2.0))
+					p.append(box(Vector3(0.6, 1.1, 0.1), DOOR, 0.5, 0.0, 1.2))
+				2:
+					p.append(body(Vector3(3.0, 4.4, 2.8)))
+					p.append(roof(Vector3(3.3, 1.4, 3.1), ROOF_RED, 4.4))
+					p.append(box(Vector3(0.7, 1.2, 0.1), DOOR, 0.6, 0.0, 1.4))
+					p.append(box(Vector3(2.0, 0.6, 0.06), GLASS, 0.0, 2.8, 1.41))
+				_:
+					p.append(body(Vector3(3.2, 9.0, 3.2)))
+					for floor_y: float in [3.0, 6.0]:
+						p.append(box(Vector3(3.3, 0.2, 3.3), WHITE, 0.0, floor_y))
+					p.append(box(Vector3(1.6, 0.8, 1.6), ROOF_GREY, 0.0, 9.0))
+					p.append(box(Vector3(0.9, 1.4, 0.1), DOOR, 0.0, 0.0, 1.6))
+		BuildingType.Kind.FACTORY:
+			var hall_height: float = [2.4, 3.4, 4.4][level - 1]
+			p.append(body(Vector3(3.4, hall_height, 3.0)))
+			p.append(roof(Vector3(3.4, 0.8, 1.5), ROOF_GREY, hall_height))
+			for i: int in level:
+				p.append(cylinder(0.5, hall_height + 2.5 + i, METAL, 1.1 - i * 0.7, 0.0, -1.0))
+			if level == 3:
+				p.append(cylinder(1.2, 1.6, WHITE, -1.1, hall_height, -1.0))
+		BuildingType.Kind.OFFICE:
+			var tower_height: float = [3.6, 8.0, 14.0][level - 1]
+			var width: float = [3.0, 3.0, 2.8][level - 1]
+			p.append(body(Vector3(width, tower_height, width)))
+			var bands: int = int(tower_height / 2.0)
+			for i: int in bands:
+				p.append(box(Vector3(width + 0.06, 0.7, width + 0.06), GLASS, 0.0, 0.9 + i * 2.0))
+			p.append(box(Vector3(width * 0.6, 0.6, width * 0.6), ROOF_GREY, 0.0, tower_height))
+			if level == 3:
+				p.append(cylinder(0.15, 3.0, METAL, 0.0, tower_height + 0.6, 0.0))
+		BuildingType.Kind.PARK:
+			p.append(body(Vector3(4.0, 0.15, 4.0)))
+			var rng := RandomNumberGenerator.new()
+			rng.seed = seed_value
+			for i: int in 3:
+				var tree_x: float = rng.randf_range(-1.3, 1.3)
+				var tree_z: float = rng.randf_range(-1.3, 1.3)
+				var tree_scale: float = rng.randf_range(0.8, 1.25)
+				p.append(cylinder(0.28 * tree_scale, 1.0 * tree_scale, TRUNK, tree_x, 0.15, tree_z))
+				p.append(sphere(1.5 * tree_scale, LEAVES, tree_x, 0.15 + 1.6 * tree_scale, tree_z, 1.1))
+		BuildingType.Kind.SCHOOL:
+			p.append(body(Vector3(3.4, 3.2, 2.4)))
+			p.append(roof(Vector3(3.6, 1.2, 2.6), ROOF_RED, 3.2))
+			p.append(box(Vector3(0.9, 1.4, 0.1), DOOR, 0.0, 0.0, 1.2))
+			p.append(cylinder(0.1, 5.5, METAL, 1.5, 0.0, 1.6))
+			p.append(box(Vector3(0.8, 0.5, 0.05), Color(0.95, 0.8, 0.25), 1.9, 4.8, 1.6))
+		BuildingType.Kind.UNIVERSITY:
+			p.append(body(Vector3(3.4, 5.5, 3.0)))
+			for i: int in 4:
+				p.append(cylinder(0.35, 5.0, WHITE, -1.2 + i * 0.8, 0.0, 1.7))
+			p.append(box(Vector3(3.6, 0.5, 3.6), WHITE, 0.0, 5.0, 0.2))
+			p.append(sphere(2.2, Color(0.75, 0.65, 0.9), 0.0, 5.5, 0.0, 0.8))
+		BuildingType.Kind.CITY_HALL:
+			p.append(body(Vector3(3.6, 4.0, 3.2)))
+			for i: int in 4:
+				p.append(cylinder(0.35, 3.6, WHITE, -1.2 + i * 0.8, 0.0, 1.8))
+			p.append(box(Vector3(1.6, 3.5, 1.6), WHITE, 0.0, 4.0))
+			p.append(sphere(1.6, Color(0.85, 0.72, 0.3), 0.0, 7.5, 0.0, 0.9))
+		BuildingType.Kind.POLICE:
+			p.append(body(Vector3(3.2, 3.4, 3.0)))
+			p.append(box(Vector3(3.0, 0.4, 0.06), WHITE, 0.0, 2.7, 1.51))
+			p.append(box(Vector3(0.9, 1.4, 0.1), DOOR, 0.0, 0.0, 1.5))
+			p.append(box(Vector3(0.5, 0.3, 0.3), Color(0.2, 0.4, 1.0), -0.3, 3.4))
+			p.append(box(Vector3(0.5, 0.3, 0.3), Color(1.0, 0.2, 0.2), 0.3, 3.4))
+		BuildingType.Kind.FIRE:
+			p.append(body(Vector3(3.2, 3.6, 3.0)))
+			p.append(box(Vector3(2.4, 2.4, 0.1), Color(0.3, 0.3, 0.32), 0.0, 0.0, 1.5))
+			p.append(body(Vector3(1.0, 6.5, 1.0), -1.1, 0.0, -1.0))
+			p.append(box(Vector3(1.2, 0.3, 1.2), WHITE, -1.1, 6.5, -1.0))
+		_:
+			p.append(body(Vector3(3.0, 3.0, 3.0)))
+	return p
+
+
+## Height of the tallest part, used to animate level-ups.
+static func model_height(parts: Array[Dictionary]) -> float:
+	var top: float = 0.0
+	for p: Dictionary in parts:
+		var offset: Vector3 = p.offset
+		var size: Vector3 = p.size
+		top = maxf(top, offset.y + size.y * 0.5)
+	return top

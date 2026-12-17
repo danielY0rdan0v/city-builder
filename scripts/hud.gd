@@ -7,6 +7,7 @@ extends CanvasLayer
 @export var simulation: Simulation
 @export var builder: Builder
 @export var land_value_overlay: LandValueOverlay
+@export var save_game: SaveGame
 
 @onready var _money_label: Label = %MoneyLabel
 @onready var _population_label: Label = %PopulationLabel
@@ -55,6 +56,8 @@ func _ready() -> void:
 	_speed1_button.pressed.connect(simulation.set_speed.bind(1))
 	_speed3_button.pressed.connect(simulation.set_speed.bind(3))
 	_keep_playing_button.pressed.connect(_on_keep_playing)
+	(%SaveButton as Button).pressed.connect(func() -> void: save_game.save_game())
+	(%LoadButton as Button).pressed.connect(_on_load_pressed)
 	_restart_button.pressed.connect(simulation.restart)
 
 	simulation.month_passed.connect(_on_month_passed)
@@ -187,6 +190,11 @@ func _on_game_won() -> void:
 	_end_text.text = "Your city has reached %s people." % _group_digits(simulation.win_population)
 	_keep_playing_button.visible = true
 	_end_panel.visible = true
+
+
+func _on_load_pressed() -> void:
+	if save_game.load_game():
+		_end_panel.visible = false
 
 
 func _on_keep_playing() -> void:

@@ -90,6 +90,8 @@ var _smoky_homes: Dictionary[Building, bool] = {}
 ## Land value of every cell, 0 to 1. Index = cell.y * grid_size + cell.x.
 var land_value := PackedFloat32Array()
 var _land_value_dirty: bool = false
+## 1 for every cell that has factory smoke. Worked out together with land value.
+var _smoke_map := PackedByteArray()
 var educated: int = 0
 var graduates: int = 0
 ## Share of homes inside a police station's range (1 while the city is small).
@@ -208,24 +210,24 @@ func _recompute_land_value() -> void:
 	park_bonuses.resize(size * size)
 	var smoky := PackedByteArray()
 	smoky.resize(size * size)
-	for building: Building in grid.get_all_buildings():
-		if building.is_park():
-			for dx: int in range(-park_radius, park_radius + 1):
-				for dy: int in range(-park_radius, park_radius + 1):
-					var cell: Vector2i = building.cell + Vector2i(dx, dy)
-					if not grid.is_in_bounds(cell):
-						continue
-					var distance: float = Vector2(dx, dy).length()
-					if distance > park_radius + 0.5:
-						continue
-					var falloff: float = 1.0 - distance / (park_radius + 1.0)
-					park_bonuses[cell.y * size + cell.x] += park_bonus * falloff
-		elif building.type.kind == BuildingType.Kind.FACTORY:
-			for dx: int in range(-smoke_radius, smoke_radius + 1):
-				for dy: int in range(-smoke_radius, smoke_radius + 1):
-					var cell: Vector2i = building.cell + Vector2i(dx, dy)
-					if grid.is_in_bounds(cell):
-						smoky[cell.y * size + cell.x] = 1
+	for park: Building in grid.buildings_of_kind(BuildingType.Kind.PARK):
+		for dx: int in range(-park_radius, park_radius + 1):
+			for dy: int in range(-park_radius, park_radius + 1):
+				var cell: Vector2i = park.cell + Vector2i(dx, dy)
+				if not grid.is_in_bounds(cell):
+					continue
+				var distance: float = Vector2(dx, dy).length()
+				if distance > park_radius + 0.5:
+					continue
+				var falloff: float = 1.0 - distance / (park_radius + 1.0)
+				park_bonuses[cell.y * size + cell.x] += park_bonus * falloff
+	for factory: Building in grid.buildings_of_kind(BuildingType.Kind.FACTORY):
+		for dx: int in range(-smoke_radius, smoke_radius + 1):
+			for dy: int in range(-smoke_radius, smoke_radius + 1):
+				var cell: Vector2i = factory.cell + Vector2i(dx, dy)
+				if grid.is_in_bounds(cell):
+					smoky[cell.y * size + cell.x] = 1
+	_smoke_map = smoky
 	land_value.resize(size * size)
 	for i: int in size * size:
 		var value: float = base_land_value + minf(park_bonuses[i], max_park_bonus)
@@ -257,9 +259,12 @@ func run_month() -> void:
 	var offices: Array[Building] = city.offices
 	var total_jobs: int = factory_jobs + office_jobs
 
+	if _land_value_dirty or _smoke_map.is_empty():
+		_recompute_land_value()
 	_smoky_homes.clear()
+	var size: int = grid.grid_size
 	for home: Building in homes:
-		if has_smoke(home.cell):
+		if _smoke_map[home.cell.y * size + home.cell.x] == 1:
 			_smoky_homes[home] = true
 
 	_police_cover = _coverage(city.government, BuildingType.Kind.POLICE)
@@ -306,9 +311,7 @@ func run_month() -> void:
 	var income: int = roundi(resident_tax) + filled_jobs * tax_per_job
 	if has_city_hall:
 		income = roundi(income * (1.0 + city_hall_tax_bonus))
-	var upkeep: int = 0
-	for building: Building in grid.get_all_buildings():
-		upkeep += building.type.upkeep
+	var upkeep: int = grid.total_upkeep
 	var change: int = income - upkeep
 	money += change
 
@@ -337,35 +340,26 @@ func run_month() -> void:
 
 
 func _count() -> Dictionary:
-	var homes: Array[Building] = []
-	var factories: Array[Building] = []
-	var offices: Array[Building] = []
-	var roads: int = 0
-	var parks: int = 0
+	var homes: Array[Building] = grid.buildings_of_kind(BuildingType.Kind.HOME)
+	var factories: Array[Building] = grid.buildings_of_kind(BuildingType.Kind.FACTORY)
+	var offices: Array[Building] = grid.buildings_of_kind(BuildingType.Kind.OFFICE)
 	var services: Array[Building] = []
+	services.append_array(grid.buildings_of_kind(BuildingType.Kind.SCHOOL))
+	services.append_array(grid.buildings_of_kind(BuildingType.Kind.UNIVERSITY))
 	var government: Array[Building] = []
+	for kind: BuildingType.Kind in [BuildingType.Kind.CITY_HALL, BuildingType.Kind.POLICE, BuildingType.Kind.FIRE]:
+		government.append_array(grid.buildings_of_kind(kind))
 	factory_jobs = 0
 	office_jobs = 0
-	for building: Building in grid.get_all_buildings():
-		match building.type.kind:
-			BuildingType.Kind.ROAD:
-				roads += 1
-			BuildingType.Kind.HOME:
-				homes.append(building)
-			BuildingType.Kind.FACTORY:
-				factories.append(building)
-				factory_jobs += building.capacity()
-			BuildingType.Kind.OFFICE:
-				offices.append(building)
-				office_jobs += building.capacity()
-			BuildingType.Kind.PARK:
-				parks += 1
-			BuildingType.Kind.SCHOOL, BuildingType.Kind.UNIVERSITY:
-				services.append(building)
-			BuildingType.Kind.CITY_HALL, BuildingType.Kind.POLICE, BuildingType.Kind.FIRE:
-				government.append(building)
+	for factory: Building in factories:
+		factory_jobs += factory.capacity()
+	for office: Building in offices:
+		office_jobs += office.capacity()
 	population = _sum_occupants(homes)
-	return {"homes": homes, "factories": factories, "offices": offices, "roads": roads, "parks": parks,
+	# Copies, so buildings that burn down this month don't change the lists mid-loop.
+	return {"homes": homes.duplicate(), "factories": factories.duplicate(), "offices": offices.duplicate(),
+		"roads": grid.count_of_kind(BuildingType.Kind.ROAD),
+		"parks": grid.count_of_kind(BuildingType.Kind.PARK),
 		"services": services, "government": government}
 
 
@@ -380,32 +374,36 @@ func _update_demand(_city: Dictionary) -> void:
 ## 0.4 + 0.15 × (share of homes without smoke) + 0.15 × (share of buildings with a road)
 ## + 0.15 × (average land value of homes) + 0.15 × safety.
 func _compute_attractiveness(homes: Array[Building], factories: Array[Building], offices: Array[Building]) -> float:
-	var clean_share: float = 1.0
-	if not homes.is_empty():
-		var clean: int = 0
-		for home: Building in homes:
-			if not _smoky_homes.has(home):
-				clean += 1
-		clean_share = float(clean) / homes.size()
-	var all: Array[Building] = _join(homes, factories, offices)
-	var connected_share: float = 1.0
-	if not all.is_empty():
-		var connected_count: int = 0
-		for building: Building in all:
-			if building.connected:
-				connected_count += 1
-		connected_share = float(connected_count) / all.size()
-	var average_land_value: float = 0.5
-	if not homes.is_empty():
-		var total: float = 0.0
-		for home: Building in homes:
-			total += get_land_value(home.cell)
-		average_land_value = total / homes.size()
+	# One pass over the homes (the biggest list) does three of the four shares.
+	var clean: int = 0
+	var connected_count: int = 0
+	var land_total: float = 0.0
+	var size: int = grid.grid_size
+	for home: Building in homes:
+		if not _smoky_homes.has(home):
+			clean += 1
+		if home.connected:
+			connected_count += 1
+		land_total += land_value[home.cell.y * size + home.cell.x]
+	for building: Building in factories:
+		if building.connected:
+			connected_count += 1
+	for building: Building in offices:
+		if building.connected:
+			connected_count += 1
+	var building_count: int = homes.size() + factories.size() + offices.size()
+	var clean_share: float = float(clean) / homes.size() if not homes.is_empty() else 1.0
+	var connected_share: float = float(connected_count) / building_count if building_count > 0 else 1.0
+	var average_land_value: float = land_total / homes.size() if not homes.is_empty() else 0.5
 	return 0.4 + 0.15 * (clean_share + connected_share + average_land_value + safety)
 
 
 func has_smoke(cell: Vector2i) -> bool:
-	return grid.has_kind_within(cell, smoke_radius, BuildingType.Kind.FACTORY)
+	if _land_value_dirty or _smoke_map.is_empty():
+		_recompute_land_value()
+	if not grid.is_in_bounds(cell):
+		return false
+	return _smoke_map[cell.y * grid.grid_size + cell.x] == 1
 
 
 ## Workers fill factory jobs first, then office jobs, nearest workplaces first.
@@ -420,15 +418,29 @@ func _assign_jobs(homes: Array[Building], factories: Array[Building], offices: A
 		centre /= population
 	var filled: int = 0
 	for group: Array[Building] in [factories, offices]:
-		var sorted: Array[Building] = group.duplicate()
-		sorted.sort_custom(func(a: Building, b: Building) -> bool:
-			return centre.distance_squared_to(Vector2(a.cell)) < centre.distance_squared_to(Vector2(b.cell)))
-		for workplace: Building in sorted:
+		for workplace: Building in _sorted_by_distance(group, centre):
 			var take: int = mini(workers, workplace.capacity()) if workplace.connected else 0
 			workplace.occupants = take
 			workers -= take
 			filled += take
 	return filled
+
+
+## Buildings sorted from nearest to furthest (whole cells), without a slow custom sort:
+## each building goes into a "bucket" for its distance, then the buckets are read in order.
+func _sorted_by_distance(group: Array[Building], centre: Vector2) -> Array[Building]:
+	var buckets: Array[Array] = []
+	buckets.resize(grid.grid_size * 2)
+	for building: Building in group:
+		var distance: int = mini(int(centre.distance_to(Vector2(building.cell))), buckets.size() - 1)
+		if buckets[distance] == null:
+			buckets[distance] = []
+		buckets[distance].append(building)
+	var result: Array[Building] = []
+	for bucket: Variant in buckets:
+		if bucket != null:
+			result.append_array(bucket)
+	return result
 
 
 ## Returns how many buildings went up a level this month.
@@ -467,6 +479,47 @@ func can_level_up(building: Building) -> bool:
 	return true
 
 
+# --- Saving -----------------------------------------------------------------
+
+func to_save_data() -> Dictionary:
+	return {
+		"money": money,
+		"month": month,
+		"months_in_debt": _months_in_debt,
+		"has_won": _has_won,
+		"announced": _announced_unlocks.keys().map(func(k: StringName) -> String: return String(k)),
+	}
+
+
+## Restores the numbers from a save, after the buildings are back on the grid.
+func from_save_data(data: Dictionary) -> void:
+	money = int(data.get("money", starting_money))
+	month = int(data.get("month", 1))
+	_months_in_debt = int(data.get("months_in_debt", 0))
+	_has_won = bool(data.get("has_won", false))
+	_announced_unlocks.clear()
+	for key: Variant in data.get("announced", []):
+		_announced_unlocks[StringName(str(key))] = true
+	if state == State.GAME_OVER or state == State.WON:
+		state = State.PLAYING
+		_timer.paused = false
+		if _timer.is_stopped():
+			_timer.start(month_length / speed)
+	var city: Dictionary = _count()
+	_update_demand(city)
+	_police_cover = _coverage(city.government, BuildingType.Kind.POLICE)
+	_fire_cover = _coverage(city.government, BuildingType.Kind.FIRE)
+	educated = 0
+	graduates = 0
+	for home: Building in city.homes:
+		educated += home.educated
+		graduates += home.graduates
+	_recompute_land_value()
+	_emit_stats(0)
+	money_changed.emit(money)
+	time_state_changed.emit(is_paused(), speed)
+
+
 # --- Government -------------------------------------------------------------
 
 ## Can this type be built right now? Returns "" if yes, or the reason why not.
@@ -476,17 +529,14 @@ func unlock_problem(type: BuildingType) -> String:
 	if type.requires_city_hall and not _city_has(BuildingType.Kind.CITY_HALL):
 		return "Build a city hall first"
 	if type.unique:
-		for building: Building in grid.get_all_buildings():
+		for building: Building in grid.buildings_of_kind(type.kind):
 			if building.type == type:
 				return "Only one allowed"
 	return ""
 
 
 func _city_has(kind: BuildingType.Kind) -> bool:
-	for building: Building in grid.get_all_buildings():
-		if building.type.kind == kind:
-			return true
-	return false
+	return grid.count_of_kind(kind) > 0
 
 
 func is_covered_by_police(cell: Vector2i) -> bool:

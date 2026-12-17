@@ -32,10 +32,6 @@ enum Kind { ROAD, HOME, FACTORY, OFFICE, PARK, SCHOOL, UNIVERSITY, CITY_HALL, PO
 ## If true, only one can exist in the city.
 @export var unique: bool = false
 
-# Materials are made once per type and shared by every building of that type.
-var _material: StandardMaterial3D
-var _dim_material: StandardMaterial3D
-
 
 func get_capacity(level: int) -> int:
 	if capacity.is_empty():
@@ -45,15 +41,3 @@ func get_capacity(level: int) -> int:
 
 func max_level() -> int:
 	return maxi(1, capacity.size())
-
-
-## The normal material, or a greyed-out one for buildings that lost their road.
-func get_material(dimmed: bool = false) -> StandardMaterial3D:
-	if _material == null:
-		_material = StandardMaterial3D.new()
-		_material.albedo_color = color
-		_material.roughness = 0.85
-		_dim_material = StandardMaterial3D.new()
-		_dim_material.albedo_color = color.lerp(Color(0.25, 0.25, 0.25), 0.65)
-		_dim_material.roughness = 1.0
-	return _dim_material if dimmed else _material
