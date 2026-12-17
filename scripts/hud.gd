@@ -59,6 +59,7 @@ func _ready() -> void:
 		var button: Button = _tool_buttons[tool]
 		button.pressed.connect(_on_tool_button.bind(tool))
 
+	_build_menu.setup(simulation, builder.sfx)
 	_build_button.pressed.connect(_build_menu.toggle)
 	_build_menu.visibility_changed.connect(
 		func() -> void: _build_button.set_pressed_no_signal(_build_menu.is_open()))

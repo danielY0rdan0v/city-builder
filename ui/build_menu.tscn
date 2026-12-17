@@ -14,14 +14,14 @@ content_margin_right = 12.0
 content_margin_bottom = 8.0
 
 [node name="BuildMenu" type="Control"]
-custom_minimum_size = Vector2(0, 260)
+custom_minimum_size = Vector2(0, 290)
 layout_mode = 3
 anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = 16.0
-offset_top = -344.0
+offset_top = -374.0
 offset_right = -16.0
 offset_bottom = -84.0
 grow_horizontal = 2

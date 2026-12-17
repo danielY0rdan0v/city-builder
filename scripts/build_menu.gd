@@ -14,6 +14,9 @@ const CARD_SCENE: PackedScene = preload("res://ui/build_card.tscn")
 @export_dir var buildings_dir: String = "res://data/"
 
 var _cards: Array[BuildCard] = []
+var _simulation: Simulation
+var _sfx: Sfx
+var _refresh_queued: bool = false
 
 @onready var _tabs: TabContainer = %Tabs
 ## One card row per BuildingType.Category, in the same order as the enum.
@@ -28,11 +31,22 @@ func _ready() -> void:
 	_build_cards()
 
 
+## Called once by the HUD. The menu listens to the simulation's signals, so it
+## never has to check money or population every frame.
+func setup(simulation: Simulation, sfx: Sfx) -> void:
+	_simulation = simulation
+	_sfx = sfx
+	_simulation.money_changed.connect(_queue_refresh.unbind(1))
+	_simulation.month_passed.connect(_queue_refresh.unbind(1))
+	_refresh_cards()
+
+
 func is_open() -> bool:
 	return visible
 
 
 func open() -> void:
+	_refresh_cards()
 	visible = true
 
 
@@ -59,6 +73,7 @@ func _build_cards() -> void:
 		_rows[category].add_child(card)
 		card.setup(type, null)
 		card.chosen.connect(_on_card_chosen)
+		card.denied.connect(_on_card_denied)
 		_cards.append(card)
 	for row: HBoxContainer in _rows:
 		if row.get_child_count() == 0:
@@ -67,6 +82,31 @@ func _build_cards() -> void:
 			row.add_child(empty_label)
 
 
+## Money can change several times in one frame (and a city hall is placed just
+## after it is paid for), so the refresh runs once, at the end of the frame.
+func _queue_refresh() -> void:
+	if _refresh_queued:
+		return
+	_refresh_queued = true
+	_refresh_cards.call_deferred()
+
+
+## Puts every card in its Available, Unaffordable or Locked state.
+func _refresh_cards() -> void:
+	_refresh_queued = false
+	if _simulation == null:
+		return
+	for card: BuildCard in _cards:
+		card.refresh(_simulation.money, _simulation.unlock_problem(card.type))
+
+
 func _on_card_chosen(type: BuildingType) -> void:
+	if _sfx != null:
+		_sfx.play_thunk()
 	building_chosen.emit(type)
 	close()
+
+
+func _on_card_denied() -> void:
+	if _sfx != null:
+		_sfx.play_error()
