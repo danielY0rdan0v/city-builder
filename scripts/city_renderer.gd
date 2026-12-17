@@ -69,7 +69,14 @@ func update_building(building: Building) -> void:
 	for i: int in building.parts.size():
 		var part: Dictionary = building.parts[i]
 		var shape: int = part.shape
-		var local := Transform3D(Basis(Vector3.UP, part.get("angle", 0.0)).scaled(part.size), part.offset)
+		var local: Transform3D
+		if part.has("tilt"):
+			# Turn, then tip forward (ramps), then size along the part's own axes.
+			var tilted: Basis = Basis(Vector3.UP, part.get("angle", 0.0)) * Basis(Vector3.RIGHT, part.tilt) \
+				* Basis.from_scale(part.size)
+			local = Transform3D(tilted, part.offset)
+		else:
+			local = Transform3D(Basis(Vector3.UP, part.get("angle", 0.0)).scaled(part.size), part.offset)
 		var multimesh: MultiMesh = _multimeshes[shape]
 		var color: Color = (model_color * part.get("model_color", Color.WHITE)) if part.get("model", false) else (tint if part.tint else part.color)
 		multimesh.set_instance_transform(building.render_slots[i], base * local)

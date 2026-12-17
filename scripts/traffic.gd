@@ -159,8 +159,8 @@ func _replace_route(i: int) -> void:
 func _place_car(i: int, route: PackedInt32Array, progress: float) -> void:
 	var step: int = int(progress)
 	var t: float = progress - step
-	var from: Vector3 = grid.cell_to_world(grid.index_to_cell(route[step]))
-	var to: Vector3 = grid.cell_to_world(grid.index_to_cell(route[step + 1]))
+	var from: Vector3 = grid.surface_at(grid.index_to_cell(route[step]))
+	var to: Vector3 = grid.surface_at(grid.index_to_cell(route[step + 1]))
 	var direction: Vector3 = (to - from).normalized()
 	var right: Vector3 = direction.cross(Vector3.UP)
 	var position_now: Vector3 = from.lerp(to, t) + right * lane_offset + Vector3(0.0, 0.57 if KenneyModels.enabled else 0.47, 0.0)

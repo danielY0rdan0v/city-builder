@@ -44,6 +44,10 @@ var facing_angle: float = 0.0
 ## Roads only: which sides have a road next to them (1 = north, 2 = east,
 ## 4 = south, 8 = west). Picks the straight, corner, T or crossing piece.
 var road_mask: int = 0
+## Roads only: -1 = flat. 0-3 = a ramp rising one step towards north, east,
+## south or west (the road on that side is one step higher).
+var ramp_dir: int = -1
+var _shown_ramp: int = -1
 ## Used for the "pop" when placed. 1 = normal size.
 var pop_scale: float = 1.0:
 	set(value):
@@ -69,7 +73,7 @@ func setup(building_type: BuildingType, grid_cell: Vector2i, city_renderer: City
 	cell = grid_cell
 	renderer = city_renderer
 	facing_angle = facing
-	parts = BuildingModels.parts_for(type, level, _seed(), road_mask)
+	parts = BuildingModels.parts_for(type, level, _seed(), _shape_code())
 
 
 ## Call after the building has its position. play_pop = false skips the animation (loading a save).
@@ -147,7 +151,7 @@ func target_height() -> float:
 func set_level(new_level: int, animate: bool = true) -> void:
 	var old_height: float = BuildingModels.model_height(parts)
 	level = clampi(new_level, 1, type.max_level())
-	var new_parts: Array[Dictionary] = BuildingModels.parts_for(type, level, _seed(), road_mask)
+	var new_parts: Array[Dictionary] = BuildingModels.parts_for(type, level, _seed(), _shape_code())
 	var shown: bool = not render_slots.is_empty()
 	if shown:
 		renderer.remove_building(self)
@@ -168,15 +172,27 @@ func set_level(new_level: int, animate: bool = true) -> void:
 
 ## Roads: pick the piece again after a neighbouring road was added or removed.
 func set_road_mask(mask: int) -> void:
-	if mask == road_mask:
+	set_road_shape(mask, ramp_dir)
+
+
+## Roads: which sides link (mask) and whether it is a ramp (ramp_dir, -1 = flat).
+func set_road_shape(mask: int, ramp: int) -> void:
+	if mask == road_mask and ramp == _shown_ramp:
 		return
 	road_mask = mask
+	ramp_dir = ramp
+	_shown_ramp = ramp
 	var shown: bool = not render_slots.is_empty()
 	if shown:
 		renderer.remove_building(self)
-	parts = BuildingModels.parts_for(type, level, _seed(), road_mask)
+	parts = BuildingModels.parts_for(type, level, _seed(), _shape_code())
 	if shown:
 		renderer.add_building(self)
+
+
+## The road mask plus the ramp side in bits 4-6 (0 = flat), for the model code.
+func _shape_code() -> int:
+	return road_mask | ((ramp_dir + 1) << 4)
 
 
 func _refresh() -> void:

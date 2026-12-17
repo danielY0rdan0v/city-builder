@@ -236,6 +236,9 @@ func _recompute_land_value() -> void:
 	park_bonuses.resize(size * size)
 	var smoky := PackedByteArray()
 	smoky.resize(size * size)
+	# Only cells near a park or factory differ from the base value, so the
+	# big map is filled in one go and just those cells are worked out.
+	var touched := PackedInt32Array()
 	for park: Building in grid.buildings_of_kind(BuildingType.Kind.PARK):
 		for dx: int in range(-park_radius, park_radius + 1):
 			for dy: int in range(-park_radius, park_radius + 1):
@@ -247,15 +250,18 @@ func _recompute_land_value() -> void:
 					continue
 				var falloff: float = 1.0 - distance / (park_radius + 1.0)
 				park_bonuses[cell.y * size + cell.x] += park_bonus * falloff
+				touched.append(cell.y * size + cell.x)
 	for factory: Building in grid.buildings_of_kind(BuildingType.Kind.FACTORY):
 		for dx: int in range(-smoke_radius, smoke_radius + 1):
 			for dy: int in range(-smoke_radius, smoke_radius + 1):
 				var cell: Vector2i = factory.cell + Vector2i(dx, dy)
 				if grid.is_in_bounds(cell):
 					smoky[cell.y * size + cell.x] = 1
+					touched.append(cell.y * size + cell.x)
 	_smoke_map = smoky
 	land_value.resize(size * size)
-	for i: int in size * size:
+	land_value.fill(clampf(base_land_value, 0.0, 1.0))
+	for i: int in touched:
 		var value: float = base_land_value + minf(park_bonuses[i], max_park_bonus)
 		if smoky[i] == 1:
 			value -= smoke_penalty
@@ -544,6 +550,7 @@ func _compute_traffic(homes: Array[Building], factories: Array[Building], office
 	var size: int = grid.grid_size
 	var cell_count: int = size * size
 	var capacity: PackedInt32Array = grid.road_capacity
+	var links: PackedByteArray = grid.road_links
 	var dist := PackedInt32Array()
 	dist.resize(cell_count)
 	dist.fill(-1)
@@ -571,19 +578,21 @@ func _compute_traffic(homes: Array[Building], factories: Array[Building], office
 		var x: int = current % size
 		var d: int = dist[current] + 1
 		# Right, left, down, up, without wrapping around the map edges.
-		if x < size - 1 and capacity[current + 1] > 0 and dist[current + 1] == -1:
+		# Only along linked sides: roads at another height (a cliff) don't join.
+		var link: int = links[current]
+		if link & 2 and x < size - 1 and capacity[current + 1] > 0 and dist[current + 1] == -1:
 			dist[current + 1] = d
 			next_cell[current + 1] = current
 			order.append(current + 1)
-		if x > 0 and capacity[current - 1] > 0 and dist[current - 1] == -1:
+		if link & 8 and x > 0 and capacity[current - 1] > 0 and dist[current - 1] == -1:
 			dist[current - 1] = d
 			next_cell[current - 1] = current
 			order.append(current - 1)
-		if current + size < cell_count and capacity[current + size] > 0 and dist[current + size] == -1:
+		if link & 4 and current + size < cell_count and capacity[current + size] > 0 and dist[current + size] == -1:
 			dist[current + size] = d
 			next_cell[current + size] = current
 			order.append(current + size)
-		if current - size >= 0 and capacity[current - size] > 0 and dist[current - size] == -1:
+		if link & 1 and current - size >= 0 and capacity[current - size] > 0 and dist[current - size] == -1:
 			dist[current - size] = d
 			next_cell[current - size] = current
 			order.append(current - size)

@@ -11,6 +11,8 @@ extends CanvasLayer
 @export var traffic: Traffic
 @export var happiness_view: HappinessView
 @export var bank: Bank
+@export var plots: LandPlots
+@export var land_view: LandView
 
 @onready var _money_label: Label = %MoneyLabel
 @onready var _population_label: Label = %PopulationLabel
@@ -37,6 +39,7 @@ extends CanvasLayer
 @onready var _happiness_panel: HappinessPanel = %HappinessPanel
 @onready var _smiley: Smiley = %Smiley
 @onready var _city_happiness_label: Label = %CityHappinessLabel
+@onready var _plot_panel: PlotPanel = %PlotPanel
 
 var _tool_buttons: Dictionary[Builder.Tool, Button] = {}
 var _money_pulse: Tween
@@ -66,6 +69,7 @@ func _ready() -> void:
 	_on_city_happiness_changed(simulation.happiness.city_happiness)
 
 	_setup_bank()
+	_setup_land()
 
 	_build_menu.setup(simulation, builder.sfx)
 	_build_button.pressed.connect(_build_menu.toggle)
@@ -129,9 +133,27 @@ func _debug_key(keycode: Key) -> void:
 	get_viewport().set_input_as_handled()
 
 
+func _setup_land() -> void:
+	if plots == null or land_view == null:
+		return
+	_plot_panel.setup(plots, builder.sfx)
+	var land_button: Button = %LandButton
+	land_button.pressed.connect(land_view.toggle)
+	land_view.toggled.connect(func(shown: bool) -> void:
+		land_button.set_pressed_no_signal(shown)
+		if not shown:
+			_plot_panel.close())
+	plots.plot_bought.connect(func(plot: Vector2i) -> void:
+		show_event("Plot %d, %d bought. Next plot: $%s" % [plot.x + 1, plot.y + 1, _group_digits(plots.price())]))
+
+
 ## Clicking a home with no tool picked opens its happiness panel; clicking
-## anything else closes it.
+## anything else closes it. In the Land view a click picks a plot instead.
 func _on_cell_clicked(cell: Vector2i) -> void:
+	if land_view != null and land_view.shown:
+		_happiness_panel.close()
+		_plot_panel.show_plot(plots.plot_of(cell))
+		return
 	var building: Building = simulation.grid.get_building(cell)
 	if building != null and building.is_home():
 		_happiness_panel.show_home(cell)

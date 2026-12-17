@@ -21,8 +21,10 @@ extends Node3D
 @export var edge_pan_enabled: bool = true
 ## Camera tilt, in degrees below the horizon.
 @export_range(20.0, 89.0) var pitch_degrees: float = 55.0
-## The rig is kept inside this square on the ground (the 64 × 64 map of 4 m cells).
-@export var map_size: float = 256.0
+## The rig is kept inside this square on the ground (the 256 × 256 map of 4 m cells).
+@export var map_size: float = 1024.0
+## The camera jumps to the start plot when a game starts or loads.
+@export var plots: LandPlots
 
 @onready var _camera: Camera3D = $Camera3D
 
@@ -36,6 +38,19 @@ func _ready() -> void:
 	_target_height = _height
 	_target_yaw = rotation.y
 	_update_camera_offset()
+	if plots != null:
+		plots.reset.connect(_on_plots_reset)
+		if not plots.owned.is_empty():
+			_on_plots_reset()
+
+
+## Moves the view straight to a point on the ground.
+func focus(world_position: Vector3) -> void:
+	position = Vector3(clampf(world_position.x, 0.0, map_size), 0.0, clampf(world_position.z, 0.0, map_size))
+
+
+func _on_plots_reset() -> void:
+	focus(plots.plot_center(plots.start_plot, map_size / plots.world.world_size))
 
 
 func _unhandled_input(event: InputEvent) -> void:

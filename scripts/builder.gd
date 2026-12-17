@@ -205,7 +205,7 @@ func _on_left_pressed() -> void:
 func _update_hover(screen_position: Vector2) -> void:
 	var origin: Vector3 = camera.project_ray_origin(screen_position)
 	var direction: Vector3 = camera.project_ray_normal(screen_position)
-	var hit: Variant = Plane(Vector3.UP, 0.0).intersects_ray(origin, direction)
+	var hit: Variant = _pick_ground(origin, direction)
 	if hit == null:
 		# The ray points away from the ground (for example above the horizon).
 		_hover_on_map = false
@@ -215,6 +215,27 @@ func _update_hover(screen_position: Vector2) -> void:
 	_hover_on_map = grid.is_in_bounds(cell)
 	if _hover_on_map:
 		_hover_cell = cell
+
+
+## Where the mouse ray meets the stepped ground. Tries each step height from
+## the top down: the first plane whose cell really has that height is the top
+## the player sees. Returns null if the ray misses the ground.
+func _pick_ground(origin: Vector3, direction: Vector3) -> Variant:
+	if grid.world == null:
+		return Plane(Vector3.UP, 0.0).intersects_ray(origin, direction)
+	var step: float = grid.world.step_height
+	for level: int in range(grid.world.max_step, -1, -1):
+		var hit: Variant = Plane(Vector3.UP, level * step).intersects_ray(origin, direction)
+		if hit == null:
+			continue
+		var cell: Vector2i = grid.world_to_cell(hit)
+		if grid.is_in_bounds(cell) and grid.height_at(cell) == level:
+			return hit
+	return Plane(Vector3.UP, 0.0).intersects_ray(origin, direction)
+
+
+func get_hover_cell() -> Vector2i:
+	return _hover_cell
 
 
 ## The cells the current click or drag covers. Drags snap to one straight line.
@@ -248,20 +269,26 @@ func _evaluate(cells: Array[Vector2i]) -> Dictionary:
 	var result: Dictionary = {"cells": acting, "cost": 0, "valid": false, "reason": ""}
 	match current_tool:
 		Tool.ROAD:
+			var road_cost: int = 0
 			for cell: Vector2i in cells:
-				if grid.is_free(cell):
+				var problem: String = grid.area_problem(cell, Vector2i.ONE)
+				if problem == "":
 					acting.append(cell)
-			result.cost = acting.size() * road_type.cost
-			if acting.is_empty():
-				result.reason = "Taken"
+					road_cost += grid.build_cost(road_type, cell, Vector2i.ONE)
+				elif result.reason == "" or result.reason == "Taken":
+					result.reason = problem
+			result.cost = road_cost
+			if not acting.is_empty():
+				result.reason = ""
 		Tool.AVENUE:
 			# Empty cells get a new avenue; small roads are upgraded for the difference.
 			var cost: int = 0
 			for cell: Vector2i in cells:
 				var existing: Building = grid.get_building(cell)
-				if grid.is_free(cell):
+				var problem: String = grid.area_problem(cell, Vector2i.ONE)
+				if problem == "":
 					acting.append(cell)
-					cost += avenue_type.cost
+					cost += grid.build_cost(avenue_type, cell, Vector2i.ONE)
 				elif existing != null and existing.type == road_type:
 					acting.append(cell)
 					cost += avenue_type.cost - road_type.cost
@@ -276,15 +303,13 @@ func _evaluate(cells: Array[Vector2i]) -> Dictionary:
 			var locked: String = simulation.unlock_problem(type)
 			if locked != "":
 				result.reason = locked
-			elif not grid.is_in_bounds(anchor) or not grid.is_in_bounds(anchor + size - Vector2i.ONE):
-				result.reason = "Off the map"
-			elif not grid.is_area_free(anchor, size):
-				result.reason = "Taken"
+			elif grid.area_problem(anchor, size) != "":
+				result.reason = grid.area_problem(anchor, size)
 			elif type.needs_road and not grid.area_touches_road(anchor, size):
 				result.reason = "Needs a road"
 			else:
 				acting.append(anchor)
-			result.cost = type.cost
+			result.cost = grid.build_cost(type, anchor, size)
 		Tool.BULLDOZE:
 			# A drag can cross several cells of one big building: count it once.
 			for cell: Vector2i in cells:

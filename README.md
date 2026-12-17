@@ -6,17 +6,17 @@ The full design is in [`docs/city-builder-prototype.md`](docs/city-builder-proto
 
 ## Play it (Windows)
 
-**[Download City Builder for Windows, with 2×2 apartment blocks](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-multi-cell-windows.zip)** (newest version, phase 11, 39 MB zip)
+**[Download City Builder for Windows, with a generated world and land plots](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-generated-world-windows.zip)** (newest version, phase 12, about 40 MB zip)
 
-![Placing an apartment block](docs/screenshots/multi-cell/apt_ghost.png)
+![A generated world with a river, hills and forest](docs/screenshots/generated-world/overview.png)
 
-Older versions: [phase 10, endless mode and the bank](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-endless-bank-windows.zip), [phase 9, per-home happiness](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-happiness-windows.zip), [phase 8, build menu](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-build-menu-windows.zip), [phase 7, Kenney look with the old toolbar](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-kenney-windows.zip), [simple block models](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-windows.zip)
+Older versions: [phase 11, 2×2 apartment blocks](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-multi-cell-windows.zip), [phase 10, endless mode and the bank](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-endless-bank-windows.zip), [phase 9, per-home happiness](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-happiness-windows.zip), [phase 8, build menu](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-build-menu-windows.zip), [phase 7, Kenney look with the old toolbar](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-kenney-windows.zip), [simple block models](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-windows.zip)
 
 1. Download the zip and unzip it.
 2. Double-click **CityBuilder.exe**. You don't need to install anything.
 3. If Windows says "Windows protected your PC", click **More info → Run anyway**.
 
-Controls: WASD to move, mouse wheel to zoom, Q/E to turn, B for the build menu, M for the bank. The game never ends unless the bank takes your city.
+Controls: WASD to move, mouse wheel to zoom, Q/E to turn, B for the build menu, M for the bank, K to buy land. The game never ends unless the bank takes your city.
 
 ## How to open it
 
@@ -51,6 +51,7 @@ Controls: WASD to move, mouse wheel to zoom, Q/E to turn, B for the build menu, 
 | Happiness view | H (or the Happiness button); gamepad X |
 | Test keys (editor only) | With a home's panel open: F6 prints its breakdown, F7 sets it to 20, F8 to 90 |
 | Avenue / Traffic view | R / T |
+| Land view | K (or the Land button). Click a plot to see its price and buy it |
 
 ## How to play
 
@@ -92,7 +93,9 @@ if you can't (or won't) borrow back above $0, the bank takes your city.
 
 - [x] **Phase 11: Buildings bigger than one cell** (branch `phase-11-multi-cell`, brief in [`docs/briefs/multi-cell-buildings.md`](docs/briefs/multi-cell-buildings.md)). A building type now has a size in cells. Big buildings are stored under every cell they cover but counted once everywhere (upkeep, people, traffic, schools). Home is now called Small house, and the new **Apartment block** (2×2, $600, 30 / 55 / 80 people, unlocks at 300 people, $8 a month) sits in the Homes tab. While placing it, the ghost covers its whole footprint, a white bar marks its front, and F turns it. It needs a road along any edge; bulldozing any of its cells removes all of it and refunds $300 once. Saves are now version 4 and store each building's rotation; older saves still load.
 
-Each phase branch includes all the phases before it, so `phase-11-multi-cell` is the newest full game.
+- [x] **Phase 12: Generated world and land plots** (branch `phase-12-generated-world`, brief in [`docs/briefs/generated-world.md`](docs/briefs/generated-world.md)). The map is now 256 × 256 cells, made from a seed: ocean on the west, a river from the east, plains, hills on height steps, mountains and forest. The world is split into 16 plots of 64 × 64 cells; you start owning one plot with the river and buy neighbours in the land view (K): $15,000 for the first, then each costs 1.6 times more, and plots further out need Small town or Town. You can't build on water or mountains. Building on hills costs 1.5 times as much, and building on forest costs $20 more per cell to clear it. Roads between two heights one step apart form a ramp by themselves. Saves are now version 5 and store the seed, cleared forest and owned plots; older saves load on a flat world with the old city in plot (1, 1).
+
+Each phase branch includes all the phases before it, so `phase-12-generated-world` is the newest full game.
 
 ## Credits
 
@@ -129,4 +132,6 @@ Each phase branch includes all the phases before it, so `phase-11-multi-cell` is
 | `scripts/sfx.gd` | Placeholder sounds generated in code |
 | `shaders/ground_grid.gdshader` | Grass with faint cell lines and the land value overlay |
 | `scripts/land_value_overlay.gd` | Colours the ground by land value |
+| `world/` | World generator (`world_map.gd`), terrain and trees (`terrain_view.gd`), land plots and the K view |
+| `ui/plot_panel.tscn` | The panel for buying a plot |
 | `docs/` | The design brief and screenshots |

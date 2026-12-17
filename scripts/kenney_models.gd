@@ -236,8 +236,21 @@ static func parts_for(type: BuildingType, level: int, seed_value: int, road_mask
 
 
 ## The road piece for which sides have roads (1 = north, 2 = east, 4 = south, 8 = west).
-static func _road_parts(mask: int, avenue: bool) -> Array[Dictionary]:
+static func _road_parts(code: int, avenue: bool) -> Array[Dictionary]:
 	var p: Array[Dictionary] = []
+	var mask: int = code & 15
+	var ramp: int = (code >> 4) - 1
+	if ramp >= 0:
+		# A straight piece tilted up 1 m over its 4 m (about 14 degrees), its
+		# high end towards the ramp side. Stretched a little so it reaches.
+		var slope: Dictionary = part(STARTER + ("road-straight-lightposts.glb" if avenue else "road-straight.glb"),
+			4.0, Vector3(0.0, 0.54, 0.0), -PI * 0.5 * ramp)
+		if slope.shape < 0:
+			return p
+		slope.size = Vector3(4.0, 4.0, 4.12)
+		slope["tilt"] = atan2(1.0, 4.0)
+		p.append(slope)
+		return p
 	var count: int = 0
 	for bit: int in [1, 2, 4, 8]:
 		if mask & bit:

@@ -14,13 +14,19 @@ const AUTOSAVE_PATH: String = "user://autosave.json"
 const AUTOSAVE_TEMP_PATH: String = "user://autosave.tmp"
 ## 2 = homes also save their happiness. 3 = the bank (milestone, loans, debt
 ## months). 4 = buildings save their rotation ("rot"). Older versions still
-## load; newer versions are refused.
-const FORMAT_VERSION: int = 4
+## load; newer versions are refused. 5 = the generated world (seed, cleared
+## forest) and owned plots; older saves load as a flat world with the city
+## moved into plot (1, 1).
+const FORMAT_VERSION: int = 5
+## Old (64 x 64) cities are moved by this many cells into the middle of the big map.
+const OLD_CITY_OFFSET := Vector2i(64, 64)
 
 @export var simulation: Simulation
 @export var grid: CityGrid
 @export var builder: Builder
 @export var bank: Bank
+@export var world: WorldMap
+@export var plots: LandPlots
 ## Autosave every this many in-game months.
 @export_range(1, 60) var autosave_months: int = 12
 
@@ -107,6 +113,15 @@ func _collect() -> Dictionary:
 	}
 	if bank != null:
 		data["bank"] = bank.get_save_data()
+	if world != null:
+		data["world"] = {
+			"seed": world.world_seed,
+			"generator": WorldMap.GENERATOR_VERSION,
+			"flat": world.flat,
+			"cleared_forest": world.cleared_forest,
+		}
+	if plots != null:
+		data["plots"] = plots.get_save_data()
 	return data
 
 
@@ -141,13 +156,33 @@ func load_game(path: String = SAVE_PATH) -> bool:
 		types[String(type.id)] = type
 
 	grid.clear()
+	# The land comes first: same seed = same world. Older saves get a flat world
+	# and their city moves into plot (1, 1).
+	var offset := Vector2i.ZERO
+	if world != null:
+		var world_data: Variant = data.get("world", null)
+		if world_data is Dictionary and not bool(world_data.get("flat", false)):
+			if int(world_data.get("generator", 1)) != WorldMap.GENERATOR_VERSION:
+				push_warning("Save made with world generator %s; this game uses %d." % [world_data.get("generator"), WorldMap.GENERATOR_VERSION])
+			world.generate(int(world_data.get("seed", 1)))
+			world.apply_cleared_forest(world_data.get("cleared_forest", []))
+		else:
+			world.make_flat()
+			if not world_data is Dictionary:
+				offset = OLD_CITY_OFFSET
+	if plots != null:
+		var plot_data: Variant = data.get("plots", null)
+		if plot_data is Dictionary:
+			plots.load_save_data(plot_data)
+		else:
+			plots.reset_to(plots.plot_of(OLD_CITY_OFFSET))
 	# Roads first, so every building can face its road and sees it is connected.
 	var entries: Array = data.buildings
 	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return a.type == "road" and b.type != "road")
 	var skipped: int = 0
 	for entry: Dictionary in entries:
-		var cell := Vector2i(int(entry.x), int(entry.y))
+		var cell := Vector2i(int(entry.x), int(entry.y)) + offset
 		# Saves before version 4 have no rotation: everything was 1 x 1 then.
 		var rotation: int = posmod(int(entry.get("rot", 0)), 4)
 		if not types.has(entry.type) or not grid.is_area_free(cell, types[entry.type].footprint(rotation)):

@@ -1,4 +1,4 @@
-[gd_scene load_steps=21 format=3]
+[gd_scene load_steps=25 format=3]
 
 [ext_resource type="Script" path="res://scripts/camera_rig.gd" id="1_rig"]
 [ext_resource type="Shader" path="res://shaders/ground_grid.gdshader" id="2_grid"]
@@ -29,6 +29,10 @@
 [ext_resource type="Resource" path="res://bank/bank_config.tres" id="27_bank_config"]
 [ext_resource type="Resource" path="res://milestones/milestones.tres" id="28_milestones"]
 [ext_resource type="Resource" path="res://data/apartment.tres" id="29_apartment"]
+[ext_resource type="Script" path="res://world/world_map.gd" id="30_world"]
+[ext_resource type="Script" path="res://world/terrain_view.gd" id="31_terrain"]
+[ext_resource type="Script" path="res://world/land_plots.gd" id="32_plots"]
+[ext_resource type="Script" path="res://world/land_view.gd" id="33_land_view"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
 sky_top_color = Color(0.36, 0.56, 0.82, 1)
@@ -50,14 +54,8 @@ glow_enabled = true
 [sub_resource type="ShaderMaterial" id="ground_mat"]
 render_priority = 0
 shader = ExtResource("2_grid")
-shader_parameter/grass_color = Color(0.36, 0.6, 0.3, 1)
-shader_parameter/line_color = Color(0.27, 0.48, 0.22, 1)
 shader_parameter/cell_size = 4.0
 shader_parameter/line_width = 0.05
-
-[sub_resource type="PlaneMesh" id="ground_mesh"]
-material = SubResource("ground_mat")
-size = Vector2(256, 256)
 
 [sub_resource type="StandardMaterial3D" id="table_mat"]
 albedo_color = Color(0.32, 0.25, 0.18, 1)
@@ -65,7 +63,7 @@ roughness = 1.0
 
 [sub_resource type="PlaneMesh" id="table_mesh"]
 material = SubResource("table_mat")
-size = Vector2(1200, 1200)
+size = Vector2(1800, 1800)
 
 [node name="Main" type="Node3D"]
 
@@ -77,25 +75,35 @@ transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0
 shadow_enabled = true
 directional_shadow_max_distance = 400.0
 
+[node name="WorldMap" type="Node" parent="."]
+script = ExtResource("30_world")
+
 [node name="Table" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 128, -0.05, 128)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 512, -0.05, 512)
 mesh = SubResource("table_mesh")
 
 [node name="Ground" type="MeshInstance3D" parent="." node_paths=PackedStringArray("simulation", "builder")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 128, 0, 128)
-mesh = SubResource("ground_mesh")
+material_override = SubResource("ground_mat")
 script = ExtResource("13_overlay")
 simulation = NodePath("../Simulation")
 builder = NodePath("../Builder")
 
-[node name="CameraRig" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 128, 0, 128)
+[node name="TerrainView" type="Node3D" parent="." node_paths=PackedStringArray("world", "ground")]
+script = ExtResource("31_terrain")
+world = NodePath("../WorldMap")
+ground = NodePath("../Ground")
+
+[node name="CameraRig" type="Node3D" parent="." node_paths=PackedStringArray("plots")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 512, 0, 512)
 script = ExtResource("1_rig")
+max_height = 200.0
+start_height = 80.0
+plots = NodePath("../LandPlots")
 
 [node name="Camera3D" type="Camera3D" parent="CameraRig"]
 current = true
 fov = 50.0
-far = 1000.0
+far = 2500.0
 
 [node name="Sfx" type="Node" parent="."]
 script = ExtResource("6_sfx")
@@ -103,9 +111,11 @@ script = ExtResource("6_sfx")
 [node name="CityRenderer" type="Node3D" parent="."]
 script = ExtResource("19_renderer")
 
-[node name="CityGrid" type="Node3D" parent="." node_paths=PackedStringArray("renderer")]
+[node name="CityGrid" type="Node3D" parent="." node_paths=PackedStringArray("renderer", "world", "plots")]
 script = ExtResource("3_grid")
 renderer = NodePath("../CityRenderer")
+world = NodePath("../WorldMap")
+plots = NodePath("../LandPlots")
 
 [node name="Simulation" type="Node" parent="." node_paths=PackedStringArray("grid", "sfx", "happiness", "bank")]
 script = ExtResource("4_sim")
@@ -149,19 +159,36 @@ simulation = NodePath("../Simulation")
 config = ExtResource("27_bank_config")
 milestone_list = ExtResource("28_milestones")
 
+[node name="LandPlots" type="Node" parent="." node_paths=PackedStringArray("world", "simulation", "bank")]
+script = ExtResource("32_plots")
+world = NodePath("../WorldMap")
+simulation = NodePath("../Simulation")
+bank = NodePath("../Bank")
+
+[node name="LandView" type="Node3D" parent="." node_paths=PackedStringArray("plots", "grid", "builder", "bank")]
+script = ExtResource("33_land_view")
+plots = NodePath("../LandPlots")
+grid = NodePath("../CityGrid")
+builder = NodePath("../Builder")
+bank = NodePath("../Bank")
+
 [node name="HappinessView" type="Node" parent="." node_paths=PackedStringArray("simulation", "grid")]
 script = ExtResource("25_happiness_view")
 simulation = NodePath("../Simulation")
 grid = NodePath("../CityGrid")
 
-[node name="SaveGame" type="Node" parent="." node_paths=PackedStringArray("simulation", "grid", "builder", "bank")]
+[node name="SaveGame" type="Node" parent="." node_paths=PackedStringArray("simulation", "grid", "builder", "bank", "world", "plots")]
 script = ExtResource("20_save")
 simulation = NodePath("../Simulation")
 grid = NodePath("../CityGrid")
 builder = NodePath("../Builder")
 bank = NodePath("../Bank")
+world = NodePath("../WorldMap")
+plots = NodePath("../LandPlots")
 
-[node name="HUD" parent="." node_paths=PackedStringArray("simulation", "builder", "land_value_overlay", "save_game", "traffic", "happiness_view", "bank") instance=ExtResource("11_hud")]
+[node name="HUD" parent="." node_paths=PackedStringArray("simulation", "builder", "land_value_overlay", "save_game", "traffic", "happiness_view", "bank", "plots", "land_view") instance=ExtResource("11_hud")]
+plots = NodePath("../LandPlots")
+land_view = NodePath("../LandView")
 simulation = NodePath("../Simulation")
 builder = NodePath("../Builder")
 land_value_overlay = NodePath("../Ground")
