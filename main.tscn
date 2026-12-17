@@ -1,6 +1,16 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=20 format=3]
 
 [ext_resource type="Script" path="res://scripts/camera_rig.gd" id="1_rig"]
+[ext_resource type="Shader" path="res://shaders/ground_grid.gdshader" id="2_grid"]
+[ext_resource type="Script" path="res://scripts/city_grid.gd" id="3_grid"]
+[ext_resource type="Script" path="res://scripts/simulation.gd" id="4_sim"]
+[ext_resource type="Script" path="res://scripts/builder.gd" id="5_builder"]
+[ext_resource type="Script" path="res://scripts/sfx.gd" id="6_sfx"]
+[ext_resource type="Resource" path="res://data/road.tres" id="7_road"]
+[ext_resource type="Resource" path="res://data/home.tres" id="8_home"]
+[ext_resource type="Resource" path="res://data/factory.tres" id="9_factory"]
+[ext_resource type="Resource" path="res://data/office.tres" id="10_office"]
+[ext_resource type="PackedScene" path="res://hud.tscn" id="11_hud"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
 sky_top_color = Color(0.36, 0.56, 0.82, 1)
@@ -19,13 +29,25 @@ tonemap_mode = 2
 ssao_enabled = true
 glow_enabled = true
 
-[sub_resource type="StandardMaterial3D" id="ground_mat"]
-albedo_color = Color(0.36, 0.6, 0.3, 1)
-roughness = 1.0
+[sub_resource type="ShaderMaterial" id="ground_mat"]
+render_priority = 0
+shader = ExtResource("2_grid")
+shader_parameter/grass_color = Color(0.36, 0.6, 0.3, 1)
+shader_parameter/line_color = Color(0.27, 0.48, 0.22, 1)
+shader_parameter/cell_size = 4.0
+shader_parameter/line_width = 0.05
 
 [sub_resource type="PlaneMesh" id="ground_mesh"]
 material = SubResource("ground_mat")
 size = Vector2(256, 256)
+
+[sub_resource type="StandardMaterial3D" id="table_mat"]
+albedo_color = Color(0.32, 0.25, 0.18, 1)
+roughness = 1.0
+
+[sub_resource type="PlaneMesh" id="table_mesh"]
+material = SubResource("table_mat")
+size = Vector2(1200, 1200)
 
 [node name="Main" type="Node3D"]
 
@@ -36,6 +58,10 @@ environment = SubResource("env")
 transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 128, 50, 128)
 shadow_enabled = true
 directional_shadow_max_distance = 400.0
+
+[node name="Table" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 128, -0.05, 128)
+mesh = SubResource("table_mesh")
 
 [node name="Ground" type="MeshInstance3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 128, 0, 128)
@@ -49,3 +75,29 @@ script = ExtResource("1_rig")
 current = true
 fov = 50.0
 far = 1000.0
+
+[node name="Sfx" type="Node" parent="."]
+script = ExtResource("6_sfx")
+
+[node name="CityGrid" type="Node3D" parent="."]
+script = ExtResource("3_grid")
+
+[node name="Simulation" type="Node" parent="." node_paths=PackedStringArray("grid", "sfx")]
+script = ExtResource("4_sim")
+grid = NodePath("../CityGrid")
+sfx = NodePath("../Sfx")
+
+[node name="Builder" type="Node3D" parent="." node_paths=PackedStringArray("grid", "simulation", "camera", "sfx")]
+script = ExtResource("5_builder")
+grid = NodePath("../CityGrid")
+simulation = NodePath("../Simulation")
+camera = NodePath("../CameraRig/Camera3D")
+sfx = NodePath("../Sfx")
+road_type = ExtResource("7_road")
+home_type = ExtResource("8_home")
+factory_type = ExtResource("9_factory")
+office_type = ExtResource("10_office")
+
+[node name="HUD" parent="." node_paths=PackedStringArray("simulation", "builder") instance=ExtResource("11_hud")]
+simulation = NodePath("../Simulation")
+builder = NodePath("../Builder")

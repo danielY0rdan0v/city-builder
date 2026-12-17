@@ -1,0 +1,362 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/hud.gd" id="1_hud"]
+
+[sub_resource type="StyleBoxFlat" id="bar_style"]
+bg_color = Color(0.08, 0.1, 0.13, 0.82)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="end_style"]
+bg_color = Color(0.08, 0.1, 0.13, 0.94)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="bar_bg"]
+bg_color = Color(1, 1, 1, 0.12)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="fill_home"]
+bg_color = Color(0.35, 0.82, 0.4, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="fill_factory"]
+bg_color = Color(0.95, 0.8, 0.25, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="fill_office"]
+bg_color = Color(0.3, 0.55, 0.95, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[node name="HUD" type="CanvasLayer"]
+script = ExtResource("1_hud")
+
+[node name="Root" type="Control" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="TopBar" type="PanelContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 64.0
+grow_horizontal = 2
+theme_override_styles/panel = SubResource("bar_style")
+
+[node name="Margin" type="MarginContainer" parent="Root/TopBar"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 8
+
+[node name="Row" type="HBoxContainer" parent="Root/TopBar/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 22
+
+[node name="MoneyLabel" type="Label" parent="Root/TopBar/Margin/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "$20,000"
+vertical_alignment = 1
+
+[node name="PopulationLabel" type="Label" parent="Root/TopBar/Margin/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(130, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "0 people"
+vertical_alignment = 1
+
+[node name="MonthLabel" type="Label" parent="Root/TopBar/Margin/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(90, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Month 1"
+vertical_alignment = 1
+
+[node name="Separator" type="VSeparator" parent="Root/TopBar/Margin/Row"]
+layout_mode = 2
+
+[node name="HomesDemand" type="VBoxContainer" parent="Root/TopBar/Margin/Row"]
+layout_mode = 2
+alignment = 1
+
+[node name="Label" type="Label" parent="Root/TopBar/Margin/Row/HomesDemand"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Homes"
+
+[node name="HomesBar" type="ProgressBar" parent="Root/TopBar/Margin/Row/HomesDemand"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 12)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/background = SubResource("bar_bg")
+theme_override_styles/fill = SubResource("fill_home")
+max_value = 1.0
+step = 0.001
+value = 0.4
+show_percentage = false
+
+[node name="FactoriesDemand" type="VBoxContainer" parent="Root/TopBar/Margin/Row"]
+layout_mode = 2
+alignment = 1
+
+[node name="Label" type="Label" parent="Root/TopBar/Margin/Row/FactoriesDemand"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Factories"
+
+[node name="FactoriesBar" type="ProgressBar" parent="Root/TopBar/Margin/Row/FactoriesDemand"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 12)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/background = SubResource("bar_bg")
+theme_override_styles/fill = SubResource("fill_factory")
+max_value = 1.0
+step = 0.001
+value = 0.0
+show_percentage = false
+
+[node name="OfficesDemand" type="VBoxContainer" parent="Root/TopBar/Margin/Row"]
+layout_mode = 2
+alignment = 1
+
+[node name="Label" type="Label" parent="Root/TopBar/Margin/Row/OfficesDemand"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Offices"
+
+[node name="OfficesBar" type="ProgressBar" parent="Root/TopBar/Margin/Row/OfficesDemand"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 12)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/background = SubResource("bar_bg")
+theme_override_styles/fill = SubResource("fill_office")
+max_value = 1.0
+step = 0.001
+value = 0.0
+show_percentage = false
+
+[node name="InfoLabel" type="Label" parent="Root/TopBar/Margin/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.8, 0.85, 0.9, 1)
+theme_override_font_sizes/font_size = 14
+text = ""
+vertical_alignment = 1
+
+[node name="Spacer" type="Control" parent="Root/TopBar/Margin/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="PauseButton" type="Button" parent="Root/TopBar/Margin/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(64, 0)
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+text = "Pause"
+
+[node name="Speed1Button" type="Button" parent="Root/TopBar/Margin/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(64, 0)
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+text = "×1"
+
+[node name="Speed3Button" type="Button" parent="Root/TopBar/Margin/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(64, 0)
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+text = "×3"
+
+[node name="Toolbar" type="PanelContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -330.0
+offset_top = -72.0
+offset_right = 330.0
+offset_bottom = -12.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_styles/panel = SubResource("bar_style")
+
+[node name="Margin" type="MarginContainer" parent="Root/Toolbar"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="Tools" type="HBoxContainer" parent="Root/Toolbar/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="RoadButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 40)
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+text = "1  Road  $10"
+
+[node name="HomeButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 40)
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+text = "2  Home  $100"
+
+[node name="FactoryButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 40)
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+text = "3  Factory  $300"
+
+[node name="OfficeButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 40)
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+text = "4  Office  $400"
+
+[node name="BulldozeButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 40)
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+text = "5  Bulldoze"
+
+[node name="HintLabel" type="Label" parent="Root"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -330.0
+offset_top = -100.0
+offset_right = 330.0
+offset_bottom = -76.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 0.8)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.6)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 13
+text = "WASD pan · wheel zoom · Q/E rotate · right click / Esc cancel · Space pause"
+horizontal_alignment = 1
+
+[node name="FloatLayer" type="Control" parent="Root"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="EndPanel" type="PanelContainer" parent="Root"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -220.0
+offset_top = -110.0
+offset_right = 220.0
+offset_bottom = 110.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("end_style")
+
+[node name="Margin" type="MarginContainer" parent="Root/EndPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
+
+[node name="VBox" type="VBoxContainer" parent="Root/EndPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="EndTitle" type="Label" parent="Root/EndPanel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 36
+text = "Game over"
+horizontal_alignment = 1
+
+[node name="EndText" type="Label" parent="Root/EndPanel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Buttons" type="HBoxContainer" parent="Root/EndPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="KeepPlayingButton" type="Button" parent="Root/EndPanel/Margin/VBox/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 40)
+layout_mode = 2
+focus_mode = 0
+text = "Keep playing"
+
+[node name="RestartButton" type="Button" parent="Root/EndPanel/Margin/VBox/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 40)
+layout_mode = 2
+focus_mode = 0
+text = "Restart"

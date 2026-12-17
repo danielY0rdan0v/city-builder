@@ -1,0 +1,43 @@
+class_name BuildingType
+extends Resource
+## Data for one kind of thing the player can build. Each type is saved as a
+## .tres file in res://data/, so you can change costs, sizes and colours in the
+## Inspector without touching code.
+
+enum Kind { ROAD, HOME, FACTORY, OFFICE }
+
+@export var id: StringName
+@export var display_name: String = ""
+@export var kind: Kind = Kind.HOME
+## Money it costs to build one cell of it.
+@export var cost: int = 100
+## How many residents (homes) or jobs (factories, offices) it holds at level 1, 2 and 3.
+## Leave empty for roads.
+@export var capacity: Array[int] = []
+@export var color: Color = Color.WHITE
+
+# Materials are made once per type and shared by every building of that type.
+var _material: StandardMaterial3D
+var _dim_material: StandardMaterial3D
+
+
+func get_capacity(level: int) -> int:
+	if capacity.is_empty():
+		return 0
+	return capacity[clampi(level - 1, 0, capacity.size() - 1)]
+
+
+func max_level() -> int:
+	return maxi(1, capacity.size())
+
+
+## The normal material, or a greyed-out one for buildings that lost their road.
+func get_material(dimmed: bool = false) -> StandardMaterial3D:
+	if _material == null:
+		_material = StandardMaterial3D.new()
+		_material.albedo_color = color
+		_material.roughness = 0.85
+		_dim_material = StandardMaterial3D.new()
+		_dim_material.albedo_color = color.lerp(Color(0.25, 0.25, 0.25), 0.65)
+		_dim_material.roughness = 1.0
+	return _dim_material if dimmed else _material

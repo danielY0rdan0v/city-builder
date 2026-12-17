@@ -1,0 +1,358 @@
+class_name Simulation
+extends Node
+## Owns the city's money, population and demand, and runs the monthly
+## simulation from section 3 of the design doc once every month.
+
+signal month_passed(stats: Dictionary)
+signal money_changed(amount: int)
+signal time_state_changed(paused: bool, speed: int)
+signal game_over()
+signal game_won()
+
+enum State { PLAYING, PAUSED, GAME_OVER, WON }
+
+@export var grid: CityGrid
+@export var sfx: Sfx
+
+@export_group("Balance")
+@export var starting_money: int = 20000
+## Real seconds per month at normal speed.
+@export var month_length: float = 10.0
+## Homes within this many cells of a factory get smoke and can't level up.
+@export var smoke_radius: int = 3
+@export var win_population: int = 1000
+@export var months_in_debt_to_lose: int = 3
+@export var max_level_ups_per_month: int = 5
+## City population needed before buildings may reach level 2 and level 3.
+@export var population_for_level_2: int = 100
+@export var population_for_level_3: int = 400
+@export var tax_per_resident: int = 2
+@export var tax_per_job: int = 3
+@export var upkeep_per_road: int = 1
+@export var upkeep_per_building: int = 2
+
+var money: int = 0
+var month: int = 1
+var population: int = 0
+var factory_jobs: int = 0
+var office_jobs: int = 0
+var filled_jobs: int = 0
+var demand_homes: float = 0.0
+var demand_factories: float = 0.0
+var demand_offices: float = 0.0
+var attractiveness: float = 1.0
+var state: State = State.PLAYING
+var speed: int = 1
+
+var _months_in_debt: int = 0
+var _has_won: bool = false
+## Homes that have a factory within the smoke radius, worked out once per month.
+var _smoky_homes: Dictionary[Building, bool] = {}
+var _timer: Timer
+
+
+func _ready() -> void:
+	money = starting_money
+	_timer = Timer.new()
+	_timer.wait_time = month_length
+	_timer.timeout.connect(_on_month_timer)
+	add_child(_timer)
+	_timer.start()
+	_update_demand(_count())
+	# Tell the HUD the starting values once everything is ready.
+	_emit_stats.call_deferred(0)
+	money_changed.emit.call_deferred(money)
+	time_state_changed.emit.call_deferred(false, speed)
+
+
+# --- Money -----------------------------------------------------------------
+
+func can_afford(amount: int) -> bool:
+	return money >= amount
+
+
+## Takes money away. Returns false (and spends nothing) if there isn't enough.
+func spend(amount: int) -> bool:
+	if amount > money:
+		return false
+	money -= amount
+	money_changed.emit(money)
+	return true
+
+
+func add_money(amount: int) -> void:
+	money += amount
+	money_changed.emit(money)
+
+
+# --- Time ------------------------------------------------------------------
+
+func can_build() -> bool:
+	return state != State.GAME_OVER
+
+
+func is_paused() -> bool:
+	return state == State.PAUSED
+
+
+func toggle_pause() -> void:
+	if state == State.PLAYING:
+		set_paused(true)
+	elif state == State.PAUSED:
+		set_paused(false)
+
+
+func set_paused(value: bool) -> void:
+	if state == State.GAME_OVER or state == State.WON:
+		return
+	state = State.PAUSED if value else State.PLAYING
+	_timer.paused = value
+	time_state_changed.emit(value, speed)
+
+
+## 1 = normal, 3 = three times faster. Changing speed also unpauses.
+func set_speed(new_speed: int) -> void:
+	speed = maxi(1, new_speed)
+	# Keep how far we are into the current month, just make the rest go faster.
+	var progress: float = 1.0 - _timer.time_left / _timer.wait_time if not _timer.is_stopped() else 0.0
+	_timer.start(month_length / speed * (1.0 - progress))
+	set_paused(false)
+	time_state_changed.emit(is_paused(), speed)
+
+
+## After winning, the player may keep building.
+func keep_playing() -> void:
+	if state == State.WON:
+		state = State.PLAYING
+		_timer.paused = false
+		time_state_changed.emit(false, speed)
+
+
+func restart() -> void:
+	# Reloading the scene frees every building and resets every value.
+	get_tree().reload_current_scene()
+
+
+func _on_month_timer() -> void:
+	run_month()
+	# set_speed may have shortened this one month; make the next ones full length.
+	var wanted: float = month_length / speed
+	if not is_equal_approx(_timer.wait_time, wanted):
+		_timer.start(wanted)
+
+
+# --- The monthly simulation ------------------------------------------------
+
+## Runs steps 1 to 8 of the monthly simulation once.
+func run_month() -> void:
+	if state == State.GAME_OVER:
+		return
+
+	# 1. Count up.
+	var city: Dictionary = _count()
+	var homes: Array[Building] = city.homes
+	var factories: Array[Building] = city.factories
+	var offices: Array[Building] = city.offices
+	var total_jobs: int = factory_jobs + office_jobs
+
+	_smoky_homes.clear()
+	for home: Building in homes:
+		if has_smoke(home.cell):
+			_smoky_homes[home] = true
+
+	# 2. Demand. (Attractiveness first, because moving in uses it.)
+	_update_demand(city)
+	attractiveness = _compute_attractiveness(homes, factories, offices)
+
+	# 3. Moving in.
+	if demand_homes > 0.0:
+		for home: Building in homes:
+			var free: int = home.free_space()
+			if home.connected and free > 0:
+				var arrivals: int = maxi(1, roundi(free * 0.25 * demand_homes * attractiveness))
+				home.occupants += mini(arrivals, free)
+	population = _sum_occupants(homes)
+
+	# 4. Moving out: the fullest homes lose 1 resident each, at most 5% of people.
+	if population > total_jobs + 10:
+		var by_size: Array[Building] = homes.duplicate()
+		by_size.sort_custom(func(a: Building, b: Building) -> bool: return a.occupants > b.occupants)
+		var leaving: int = mini(maxi(1, floori(population * 0.05)), by_size.size())
+		for i: int in leaving:
+			by_size[i].occupants = maxi(0, by_size[i].occupants - 1)
+	population = maxi(0, _sum_occupants(homes))
+
+	# 5. Jobs.
+	filled_jobs = _assign_jobs(homes, factories, offices)
+
+	# 6. Money. Homes without a road keep their people but pay no tax.
+	var taxed_residents: int = 0
+	for home: Building in homes:
+		if home.connected:
+			taxed_residents += home.occupants
+	var income: int = taxed_residents * tax_per_resident + filled_jobs * tax_per_job
+	var upkeep: int = city.roads * upkeep_per_road \
+		+ (homes.size() + factories.size() + offices.size()) * upkeep_per_building
+	var change: int = income - upkeep
+	money += change
+
+	# 7. Level-ups.
+	var level_ups: int = _level_up(homes, factories, offices)
+
+	# 8. Lose and win.
+	_months_in_debt = _months_in_debt + 1 if money < 0 else 0
+	month += 1
+	_emit_stats(change, income, upkeep, level_ups)
+	money_changed.emit(money)
+
+	if _months_in_debt >= months_in_debt_to_lose:
+		state = State.GAME_OVER
+		_timer.stop()
+		game_over.emit()
+	elif population >= win_population and not _has_won:
+		_has_won = true
+		state = State.WON
+		_timer.paused = true
+		game_won.emit()
+
+
+func _count() -> Dictionary:
+	var homes: Array[Building] = []
+	var factories: Array[Building] = []
+	var offices: Array[Building] = []
+	var roads: int = 0
+	factory_jobs = 0
+	office_jobs = 0
+	for building: Building in grid.get_all_buildings():
+		match building.type.kind:
+			BuildingType.Kind.ROAD:
+				roads += 1
+			BuildingType.Kind.HOME:
+				homes.append(building)
+			BuildingType.Kind.FACTORY:
+				factories.append(building)
+				factory_jobs += building.capacity()
+			BuildingType.Kind.OFFICE:
+				offices.append(building)
+				office_jobs += building.capacity()
+	population = _sum_occupants(homes)
+	return {"homes": homes, "factories": factories, "offices": offices, "roads": roads}
+
+
+func _update_demand(_city: Dictionary) -> void:
+	# Floats on purpose: integer division would make these 0 most of the time.
+	var people: float = float(population)
+	demand_homes = clampf((float(factory_jobs + office_jobs) - people + 20.0) / 50.0, -1.0, 1.0)
+	demand_factories = clampf((people * 0.6 - float(factory_jobs)) / 40.0, -1.0, 1.0)
+	demand_offices = clampf((people * 0.4 - float(office_jobs)) / 40.0, -1.0, 1.0)
+
+
+## 0.5 + 0.25 × (share of homes without smoke) + 0.25 × (share of buildings with a road).
+func _compute_attractiveness(homes: Array[Building], factories: Array[Building], offices: Array[Building]) -> float:
+	var clean_share: float = 1.0
+	if not homes.is_empty():
+		var clean: int = 0
+		for home: Building in homes:
+			if not _smoky_homes.has(home):
+				clean += 1
+		clean_share = float(clean) / homes.size()
+	var all: Array[Building] = _join(homes, factories, offices)
+	var connected_share: float = 1.0
+	if not all.is_empty():
+		var connected_count: int = 0
+		for building: Building in all:
+			if building.connected:
+				connected_count += 1
+		connected_share = float(connected_count) / all.size()
+	return 0.5 + 0.25 * clean_share + 0.25 * connected_share
+
+
+func has_smoke(cell: Vector2i) -> bool:
+	return grid.has_kind_within(cell, smoke_radius, BuildingType.Kind.FACTORY)
+
+
+## Workers fill factory jobs first, then office jobs, nearest workplaces first.
+## "Nearest" means nearest to the middle of where people live (straight line).
+## Returns how many jobs were filled.
+func _assign_jobs(homes: Array[Building], factories: Array[Building], offices: Array[Building]) -> int:
+	var workers: int = population
+	var centre := Vector2.ZERO
+	if population > 0:
+		for home: Building in homes:
+			centre += Vector2(home.cell) * home.occupants
+		centre /= population
+	var filled: int = 0
+	for group: Array[Building] in [factories, offices]:
+		var sorted: Array[Building] = group.duplicate()
+		sorted.sort_custom(func(a: Building, b: Building) -> bool:
+			return centre.distance_squared_to(Vector2(a.cell)) < centre.distance_squared_to(Vector2(b.cell)))
+		for workplace: Building in sorted:
+			var take: int = mini(workers, workplace.capacity()) if workplace.connected else 0
+			workplace.occupants = take
+			workers -= take
+			filled += take
+	return filled
+
+
+## Returns how many buildings went up a level this month.
+func _level_up(homes: Array[Building], factories: Array[Building], offices: Array[Building]) -> int:
+	var candidates: Array[Building] = _join(homes, factories, offices)
+	candidates.shuffle()
+	var count: int = 0
+	for building: Building in candidates:
+		if count >= max_level_ups_per_month:
+			break
+		if can_level_up(building):
+			building.set_level(building.level + 1)
+			count += 1
+	if count > 0 and sfx != null:
+		sfx.play_chime()
+	return count
+
+
+func can_level_up(building: Building) -> bool:
+	if building.level >= building.type.max_level() or not building.connected:
+		return false
+	if building.occupants < ceili(building.capacity() * 0.9):
+		return false
+	var needed_population: int = population_for_level_2 if building.level == 1 else population_for_level_3
+	if population < needed_population:
+		return false
+	if building.is_home() and _smoky_homes.has(building):
+		return false
+	return true
+
+
+func _join(a: Array[Building], b: Array[Building], c: Array[Building]) -> Array[Building]:
+	var result: Array[Building] = []
+	result.append_array(a)
+	result.append_array(b)
+	result.append_array(c)
+	return result
+
+
+func _sum_occupants(buildings: Array[Building]) -> int:
+	var total: int = 0
+	for building: Building in buildings:
+		total += building.occupants
+	return total
+
+
+func _emit_stats(money_change: int, income: int = 0, upkeep: int = 0, level_ups: int = 0) -> void:
+	month_passed.emit({
+		"month": month,
+		"money": money,
+		"money_change": money_change,
+		"income": income,
+		"upkeep": upkeep,
+		"population": population,
+		"factory_jobs": factory_jobs,
+		"office_jobs": office_jobs,
+		"filled_jobs": filled_jobs,
+		"demand_homes": demand_homes,
+		"demand_factories": demand_factories,
+		"demand_offices": demand_offices,
+		"attractiveness": attractiveness,
+		"level_ups": level_ups,
+		"months_in_debt": _months_in_debt,
+	})

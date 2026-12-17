@@ -1,0 +1,95 @@
+class_name Building
+extends Node3D
+## One placed road or building on the grid.
+## For homes, `occupants` is the number of residents.
+## For factories and offices, `occupants` is the number of filled jobs.
+
+## Height of one building level in metres.
+const LEVEL_HEIGHT: float = 3.0
+const ROAD_HEIGHT: float = 0.12
+## Buildings fill this share of their cell so you can see the gaps between them.
+const BUILDING_FOOTPRINT: float = 0.78
+
+# One box mesh shared by every building. Each building only changes its scale.
+static var _box_mesh: BoxMesh
+
+var type: BuildingType
+var cell: Vector2i
+var level: int = 1
+var occupants: int = 0
+## True when the building touches a road on one of its 4 sides.
+var connected: bool = true:
+	set = _set_connected
+
+var _mesh: MeshInstance3D
+var _width: float = 1.0
+var _visual_height: float = 0.0
+var _level_tween: Tween
+
+
+func setup(building_type: BuildingType, grid_cell: Vector2i, cell_size: float) -> void:
+	type = building_type
+	cell = grid_cell
+	if _box_mesh == null:
+		_box_mesh = BoxMesh.new()
+		_box_mesh.size = Vector3.ONE
+	_mesh = MeshInstance3D.new()
+	_mesh.mesh = _box_mesh
+	_mesh.material_override = type.get_material()
+	add_child(_mesh)
+	_width = cell_size if is_road() else cell_size * BUILDING_FOOTPRINT
+	_set_visual_height(target_height())
+
+
+func _ready() -> void:
+	# "Pop" in: grow from 80% to 100% size with a little overshoot.
+	scale = Vector3.ONE * 0.8
+	var tween: Tween = create_tween()
+	tween.tween_property(self, "scale", Vector3.ONE, 0.12) \
+		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func is_road() -> bool:
+	return type.kind == BuildingType.Kind.ROAD
+
+
+func is_home() -> bool:
+	return type.kind == BuildingType.Kind.HOME
+
+
+func is_workplace() -> bool:
+	return type.kind == BuildingType.Kind.FACTORY or type.kind == BuildingType.Kind.OFFICE
+
+
+func capacity() -> int:
+	return type.get_capacity(level)
+
+
+func free_space() -> int:
+	return maxi(0, capacity() - occupants)
+
+
+func target_height() -> float:
+	return ROAD_HEIGHT if is_road() else LEVEL_HEIGHT * level
+
+
+## Go to a new level and grow to the new height with a small bounce.
+func set_level(new_level: int) -> void:
+	level = clampi(new_level, 1, type.max_level())
+	if _level_tween != null and _level_tween.is_valid():
+		_level_tween.kill()
+	_level_tween = create_tween()
+	_level_tween.tween_method(_set_visual_height, _visual_height, target_height(), 0.4) \
+		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _set_visual_height(height: float) -> void:
+	_visual_height = height
+	_mesh.scale = Vector3(_width, height, _width)
+	_mesh.position.y = height * 0.5
+
+
+func _set_connected(value: bool) -> void:
+	connected = value
+	if _mesh != null and not is_road():
+		_mesh.material_override = type.get_material(not connected)
