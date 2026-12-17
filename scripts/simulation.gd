@@ -637,6 +637,9 @@ func _compute_traffic(homes: Array[Building], factories: Array[Building], office
 		var after: int = next_cell[index]
 		worst[index] = maxf(here, worst[after]) if after >= 0 else here
 
+	# Before the first workplace opens nobody has a job to drive to, so nobody is stuck yet.
+	if order.is_empty():
+		stranded = 0
 	var jammed: int = stranded
 	for i: int in start_cells.size():
 		if worst[start_cells[i]] > jam_threshold:
