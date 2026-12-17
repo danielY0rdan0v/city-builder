@@ -75,9 +75,9 @@ it's game over.
 
 - [x] **Phase 7: Kenney City Kit look** (branch `phase-7-kenney-design`). Buildings and roads use free CC0 models by [Kenney](https://kenney.nl): the [City Kit (Commercial)](https://kenney.nl/assets/city-kit-commercial) for apartment blocks, shops, office towers and the government buildings, and the road, house, garage and park tiles from Kenney's [Starter Kit City Builder](https://github.com/KenneyNL/Starter-Kit-City-Builder). Roads pick the right straight, corner, T or crossing piece by themselves, and avenues get street lights. Homes start as small houses, then become apartment blocks and towers. Each model still has its own MultiMesh, so big cities stay fast. To go back to the block models, set `KenneyModels.enabled = false` in `scripts/kenney_models.gd`.
 
-- [x] **Build menu** (branch `claude/project-thread-22w79l`, brief in [`docs/briefs/build-menu.md`](docs/briefs/build-menu.md)). The 13-button toolbar is now a bottom bar with Build, Bulldoze, Land value and Traffic. Build (or B) slides up a panel with Roads, Homes, Work and Services tabs and one card per building, with a picture rendered from its real model, its cost and one line of text. Cards grey out when you can't afford them and show a lock with the reason when they are locked. The cards are made from the `.tres` files in `data/`, so a new building file gets a card by itself (set its Category and Description in the Inspector).
+- [x] **Phase 8: Build menu** (branch `phase-8-build-menu`, brief in [`docs/briefs/build-menu.md`](docs/briefs/build-menu.md)). The 13-button toolbar is now a bottom bar with Build, Bulldoze, Land value and Traffic. Build (or B) slides up a panel with Roads, Homes, Work and Services tabs and one card per building, with a picture rendered from its real model, its cost and one line of text. Cards grey out when you can't afford them and show a lock with the reason when they are locked. The cards are made from the `.tres` files in `data/`, so a new building file gets a card by itself (set its Category and Description in the Inspector).
 
-Each phase branch includes all the phases before it, so the build menu branch `claude/project-thread-22w79l` is the newest full game.
+Each phase branch includes all the phases before it, so `phase-8-build-menu` is the newest full game.
 
 ## Credits
 
