@@ -8,6 +8,8 @@ signal money_changed(amount: int)
 signal time_state_changed(paused: bool, speed: int)
 signal game_over()
 signal game_won()
+## Sent whenever land value changes. One value (0 to 1) per cell, row by row.
+signal land_value_changed(values: PackedFloat32Array)
 
 enum State { PLAYING, PAUSED, GAME_OVER, WON }
 
@@ -28,8 +30,20 @@ enum State { PLAYING, PAUSED, GAME_OVER, WON }
 @export var population_for_level_3: int = 400
 @export var tax_per_resident: int = 2
 @export var tax_per_job: int = 3
-@export var upkeep_per_road: int = 1
-@export var upkeep_per_building: int = 2
+
+@export_group("Land value")
+## Land value of a cell with nothing special around it.
+@export_range(0.0, 1.0) var base_land_value: float = 0.35
+## Parks raise land value within this many cells.
+@export var park_radius: int = 4
+## How much one park adds right next to it. It fades out towards park_radius.
+@export var park_bonus: float = 0.3
+## Parks together can add at most this much to one cell.
+@export var max_park_bonus: float = 0.5
+## Smoke from factories lowers land value by this much.
+@export var smoke_penalty: float = 0.3
+## Homes need at least this land value to reach level 3.
+@export_range(0.0, 1.0) var land_value_for_level_3: float = 0.6
 
 var money: int = 0
 var month: int = 1
@@ -48,6 +62,9 @@ var _months_in_debt: int = 0
 var _has_won: bool = false
 ## Homes that have a factory within the smoke radius, worked out once per month.
 var _smoky_homes: Dictionary[Building, bool] = {}
+## Land value of every cell, 0 to 1. Index = cell.y * grid_size + cell.x.
+var land_value := PackedFloat32Array()
+var _land_value_dirty: bool = false
 var _timer: Timer
 
 
@@ -59,6 +76,9 @@ func _ready() -> void:
 	add_child(_timer)
 	_timer.start()
 	_update_demand(_count())
+	grid.building_placed.connect(_on_grid_changed)
+	grid.building_removed.connect(_on_grid_changed)
+	_recompute_land_value()
 	# Tell the HUD the starting values once everything is ready.
 	_emit_stats.call_deferred(0)
 	money_changed.emit.call_deferred(money)
@@ -133,6 +153,54 @@ func restart() -> void:
 	get_tree().reload_current_scene()
 
 
+func _on_grid_changed(_building: Building) -> void:
+	# Many cells can change in one frame (a long road), so work it out once, later.
+	if not _land_value_dirty:
+		_land_value_dirty = true
+		_recompute_land_value.call_deferred()
+
+
+func get_land_value(cell: Vector2i) -> float:
+	if not grid.is_in_bounds(cell) or land_value.is_empty():
+		return 0.0
+	return land_value[cell.y * grid.grid_size + cell.x]
+
+
+## Parks add value around them, factory smoke takes it away.
+func _recompute_land_value() -> void:
+	_land_value_dirty = false
+	var size: int = grid.grid_size
+	var park_bonuses := PackedFloat32Array()
+	park_bonuses.resize(size * size)
+	var smoky := PackedByteArray()
+	smoky.resize(size * size)
+	for building: Building in grid.get_all_buildings():
+		if building.is_park():
+			for dx: int in range(-park_radius, park_radius + 1):
+				for dy: int in range(-park_radius, park_radius + 1):
+					var cell: Vector2i = building.cell + Vector2i(dx, dy)
+					if not grid.is_in_bounds(cell):
+						continue
+					var distance: float = Vector2(dx, dy).length()
+					if distance > park_radius + 0.5:
+						continue
+					var falloff: float = 1.0 - distance / (park_radius + 1.0)
+					park_bonuses[cell.y * size + cell.x] += park_bonus * falloff
+		elif building.type.kind == BuildingType.Kind.FACTORY:
+			for dx: int in range(-smoke_radius, smoke_radius + 1):
+				for dy: int in range(-smoke_radius, smoke_radius + 1):
+					var cell: Vector2i = building.cell + Vector2i(dx, dy)
+					if grid.is_in_bounds(cell):
+						smoky[cell.y * size + cell.x] = 1
+	land_value.resize(size * size)
+	for i: int in size * size:
+		var value: float = base_land_value + minf(park_bonuses[i], max_park_bonus)
+		if smoky[i] == 1:
+			value -= smoke_penalty
+		land_value[i] = clampf(value, 0.0, 1.0)
+	land_value_changed.emit(land_value)
+
+
 func _on_month_timer() -> void:
 	run_month()
 	# set_speed may have shortened this one month; make the next ones full length.
@@ -186,13 +254,15 @@ func run_month() -> void:
 	filled_jobs = _assign_jobs(homes, factories, offices)
 
 	# 6. Money. Homes without a road keep their people but pay no tax.
-	var taxed_residents: int = 0
+	# People on valuable land pay more: from 75% (land value 0) to 125% (land value 1).
+	var resident_tax: float = 0.0
 	for home: Building in homes:
 		if home.connected:
-			taxed_residents += home.occupants
-	var income: int = taxed_residents * tax_per_resident + filled_jobs * tax_per_job
-	var upkeep: int = city.roads * upkeep_per_road \
-		+ (homes.size() + factories.size() + offices.size()) * upkeep_per_building
+			resident_tax += home.occupants * tax_per_resident * (0.75 + 0.5 * get_land_value(home.cell))
+	var income: int = roundi(resident_tax) + filled_jobs * tax_per_job
+	var upkeep: int = 0
+	for building: Building in grid.get_all_buildings():
+		upkeep += building.type.upkeep
 	var change: int = income - upkeep
 	money += change
 
@@ -221,6 +291,7 @@ func _count() -> Dictionary:
 	var factories: Array[Building] = []
 	var offices: Array[Building] = []
 	var roads: int = 0
+	var parks: int = 0
 	factory_jobs = 0
 	office_jobs = 0
 	for building: Building in grid.get_all_buildings():
@@ -235,8 +306,10 @@ func _count() -> Dictionary:
 			BuildingType.Kind.OFFICE:
 				offices.append(building)
 				office_jobs += building.capacity()
+			BuildingType.Kind.PARK:
+				parks += 1
 	population = _sum_occupants(homes)
-	return {"homes": homes, "factories": factories, "offices": offices, "roads": roads}
+	return {"homes": homes, "factories": factories, "offices": offices, "roads": roads, "parks": parks}
 
 
 func _update_demand(_city: Dictionary) -> void:
@@ -247,7 +320,8 @@ func _update_demand(_city: Dictionary) -> void:
 	demand_offices = clampf((people * 0.4 - float(office_jobs)) / 40.0, -1.0, 1.0)
 
 
-## 0.5 + 0.25 × (share of homes without smoke) + 0.25 × (share of buildings with a road).
+## 0.4 + 0.2 × (share of homes without smoke) + 0.2 × (share of buildings with a road)
+## + 0.2 × (average land value of homes).
 func _compute_attractiveness(homes: Array[Building], factories: Array[Building], offices: Array[Building]) -> float:
 	var clean_share: float = 1.0
 	if not homes.is_empty():
@@ -264,7 +338,13 @@ func _compute_attractiveness(homes: Array[Building], factories: Array[Building],
 			if building.connected:
 				connected_count += 1
 		connected_share = float(connected_count) / all.size()
-	return 0.5 + 0.25 * clean_share + 0.25 * connected_share
+	var average_land_value: float = 0.5
+	if not homes.is_empty():
+		var total: float = 0.0
+		for home: Building in homes:
+			total += get_land_value(home.cell)
+		average_land_value = total / homes.size()
+	return 0.4 + 0.2 * clean_share + 0.2 * connected_share + 0.2 * average_land_value
 
 
 func has_smoke(cell: Vector2i) -> bool:
@@ -319,6 +399,8 @@ func can_level_up(building: Building) -> bool:
 	if population < needed_population:
 		return false
 	if building.is_home() and _smoky_homes.has(building):
+		return false
+	if building.is_home() and building.level == 2 and get_land_value(building.cell) < land_value_for_level_3:
 		return false
 	return true
 

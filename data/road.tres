@@ -10,3 +10,5 @@ kind = 0
 cost = 10
 capacity = Array[int]([])
 color = Color(0.42, 0.42, 0.45, 1)
+upkeep = 1
+needs_road = false

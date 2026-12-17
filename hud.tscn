@@ -208,9 +208,9 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -330.0
+offset_left = -470.0
 offset_top = -72.0
-offset_right = 330.0
+offset_right = 470.0
 offset_bottom = -12.0
 grow_horizontal = 2
 grow_vertical = 0
@@ -267,6 +267,22 @@ layout_mode = 2
 focus_mode = 0
 toggle_mode = true
 text = "5  Bulldoze"
+
+[node name="ParkButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 40)
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+text = "6  Park  $150"
+
+[node name="LandValueButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 40)
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+text = "L  Land value"
 
 [node name="HintLabel" type="Label" parent="Root"]
 layout_mode = 1

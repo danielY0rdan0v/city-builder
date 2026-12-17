@@ -4,7 +4,7 @@ extends Resource
 ## .tres file in res://data/, so you can change costs, sizes and colours in the
 ## Inspector without touching code.
 
-enum Kind { ROAD, HOME, FACTORY, OFFICE }
+enum Kind { ROAD, HOME, FACTORY, OFFICE, PARK }
 
 @export var id: StringName
 @export var display_name: String = ""
@@ -15,6 +15,10 @@ enum Kind { ROAD, HOME, FACTORY, OFFICE }
 ## Leave empty for roads.
 @export var capacity: Array[int] = []
 @export var color: Color = Color.WHITE
+## Money it costs every month to keep one of these.
+@export var upkeep: int = 2
+## If true, it can only be built next to a road (and only works while it touches one).
+@export var needs_road: bool = true
 
 # Materials are made once per type and shared by every building of that type.
 var _material: StandardMaterial3D

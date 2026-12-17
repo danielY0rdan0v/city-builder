@@ -11,6 +11,8 @@
 [ext_resource type="Resource" path="res://data/factory.tres" id="9_factory"]
 [ext_resource type="Resource" path="res://data/office.tres" id="10_office"]
 [ext_resource type="PackedScene" path="res://hud.tscn" id="11_hud"]
+[ext_resource type="Resource" path="res://data/park.tres" id="12_park"]
+[ext_resource type="Script" path="res://scripts/land_value_overlay.gd" id="13_overlay"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
 sky_top_color = Color(0.36, 0.56, 0.82, 1)
@@ -63,9 +65,12 @@ directional_shadow_max_distance = 400.0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 128, -0.05, 128)
 mesh = SubResource("table_mesh")
 
-[node name="Ground" type="MeshInstance3D" parent="."]
+[node name="Ground" type="MeshInstance3D" parent="." node_paths=PackedStringArray("simulation", "builder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 128, 0, 128)
 mesh = SubResource("ground_mesh")
+script = ExtResource("13_overlay")
+simulation = NodePath("../Simulation")
+builder = NodePath("../Builder")
 
 [node name="CameraRig" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 128, 0, 128)
@@ -97,7 +102,9 @@ road_type = ExtResource("7_road")
 home_type = ExtResource("8_home")
 factory_type = ExtResource("9_factory")
 office_type = ExtResource("10_office")
+park_type = ExtResource("12_park")
 
-[node name="HUD" parent="." node_paths=PackedStringArray("simulation", "builder") instance=ExtResource("11_hud")]
+[node name="HUD" parent="." node_paths=PackedStringArray("simulation", "builder", "land_value_overlay") instance=ExtResource("11_hud")]
 simulation = NodePath("../Simulation")
 builder = NodePath("../Builder")
+land_value_overlay = NodePath("../Ground")

@@ -23,6 +23,8 @@ The full design is in [`docs/city-builder-prototype.md`](docs/city-builder-proto
 | Build | Left click (drag for roads and bulldozing) |
 | Cancel | Right click or Esc |
 | Pause | Space or the Pause button; ×1 and ×3 change the speed |
+| Park | 6 |
+| Land value view | L (or the toolbar button) |
 
 ## How to play
 
@@ -43,6 +45,10 @@ it's game over.
 - [x] Step 6: Level-ups and factory smoke
 - [x] Step 7: Win, lose, restart and game feel (pop-in, level-up bounce, sounds, floating money)
 
+## Later phases
+
+- [x] **Phase 2: Parks and land value** (branch `phase-2-parks`). Parks cost $150 and $3 a month, need no road, and raise land value within 4 cells. Factory smoke lowers it. Homes on valuable land pay up to 25% more tax, and level 3 homes need land value of at least 60%. Press L to see land value on the map (red = low, yellow = medium, blue = high).
+
 ## Project layout
 
 | Path | What it is |
@@ -58,5 +64,6 @@ it's game over.
 | `scripts/simulation.gd` | Money, population, demand and the monthly simulation |
 | `scripts/hud.gd` | The interface |
 | `scripts/sfx.gd` | Placeholder sounds generated in code |
-| `shaders/ground_grid.gdshader` | Grass with faint cell lines |
+| `shaders/ground_grid.gdshader` | Grass with faint cell lines and the land value overlay |
+| `scripts/land_value_overlay.gd` | Colours the ground by land value |
 | `docs/` | The design brief and screenshots |

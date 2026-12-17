@@ -5,7 +5,7 @@ extends Node3D
 
 signal tool_changed(tool: Tool)
 
-enum Tool { NONE, ROAD, HOME, FACTORY, OFFICE, BULLDOZE }
+enum Tool { NONE, ROAD, HOME, FACTORY, OFFICE, BULLDOZE, PARK }
 
 @export var grid: CityGrid
 @export var simulation: Simulation
@@ -17,6 +17,7 @@ enum Tool { NONE, ROAD, HOME, FACTORY, OFFICE, BULLDOZE }
 @export var home_type: BuildingType
 @export var factory_type: BuildingType
 @export var office_type: BuildingType
+@export var park_type: BuildingType
 
 @export_group("Rules")
 ## Share of the cost you get back when you bulldoze something.
@@ -86,6 +87,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		set_tool(Tool.OFFICE)
 	elif event.is_action_pressed("tool_bulldoze"):
 		set_tool(Tool.BULLDOZE)
+	elif event.is_action_pressed("tool_park"):
+		set_tool(Tool.PARK)
 	elif event.is_action_pressed("cancel"):
 		_cancel()
 	elif event is InputEventMouseButton:
@@ -180,11 +183,11 @@ func _evaluate(cells: Array[Vector2i]) -> Dictionary:
 			result.cost = acting.size() * road_type.cost
 			if acting.is_empty():
 				result.reason = "Taken"
-		Tool.HOME, Tool.FACTORY, Tool.OFFICE:
+		Tool.HOME, Tool.FACTORY, Tool.OFFICE, Tool.PARK:
 			var cell: Vector2i = cells[0]
 			if not grid.is_free(cell):
 				result.reason = "Taken"
-			elif not grid.touches_road(cell):
+			elif _tool_type().needs_road and not grid.touches_road(cell):
 				result.reason = "Needs a road"
 			else:
 				acting.append(cell)
@@ -236,6 +239,8 @@ func _tool_type() -> BuildingType:
 			return factory_type
 		Tool.OFFICE:
 			return office_type
+		Tool.PARK:
+			return park_type
 	return null
 
 
@@ -296,6 +301,8 @@ func _ghost_height(cell: Vector2i) -> float:
 		return (building.target_height() if building != null else 0.2) + 0.3
 	if current_tool == Tool.ROAD:
 		return Building.ROAD_HEIGHT + 0.08
+	if current_tool == Tool.PARK:
+		return 1.0
 	return Building.LEVEL_HEIGHT
 
 

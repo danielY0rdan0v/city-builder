@@ -68,7 +68,7 @@ func place(type: BuildingType, cell: Vector2i) -> Building:
 	if building.is_road():
 		_refresh_neighbors(cell)
 	else:
-		building.connected = touches_road(cell)
+		building.connected = touches_road(cell) or not type.needs_road
 	building_placed.emit(building)
 	return building
 
@@ -95,4 +95,4 @@ func _refresh_neighbors(cell: Vector2i) -> void:
 	for offset: Vector2i in NEIGHBORS:
 		var neighbor: Building = get_building(cell + offset)
 		if neighbor != null and not neighbor.is_road():
-			neighbor.connected = touches_road(neighbor.cell)
+			neighbor.connected = touches_road(neighbor.cell) or not neighbor.type.needs_road

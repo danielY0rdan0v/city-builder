@@ -6,6 +6,7 @@ extends CanvasLayer
 
 @export var simulation: Simulation
 @export var builder: Builder
+@export var land_value_overlay: LandValueOverlay
 
 @onready var _money_label: Label = %MoneyLabel
 @onready var _population_label: Label = %PopulationLabel
@@ -36,7 +37,11 @@ func _ready() -> void:
 		Builder.Tool.FACTORY: %FactoryButton,
 		Builder.Tool.OFFICE: %OfficeButton,
 		Builder.Tool.BULLDOZE: %BulldozeButton,
+		Builder.Tool.PARK: %ParkButton,
 	}
+	var land_value_button: Button = %LandValueButton
+	land_value_button.pressed.connect(land_value_overlay.toggle)
+	land_value_overlay.toggled.connect(land_value_button.set_pressed_no_signal)
 	for tool: Builder.Tool in _tool_buttons:
 		var button: Button = _tool_buttons[tool]
 		button.pressed.connect(_on_tool_button.bind(tool))
@@ -73,6 +78,7 @@ func _on_tool_button(tool: Builder.Tool) -> void:
 func _on_tool_changed(tool: Builder.Tool) -> void:
 	for key: Builder.Tool in _tool_buttons:
 		_tool_buttons[key].set_pressed_no_signal(key == tool)
+
 
 
 func _on_money_changed(amount: int) -> void:
