@@ -13,6 +13,8 @@
 [ext_resource type="PackedScene" path="res://hud.tscn" id="11_hud"]
 [ext_resource type="Resource" path="res://data/park.tres" id="12_park"]
 [ext_resource type="Script" path="res://scripts/land_value_overlay.gd" id="13_overlay"]
+[ext_resource type="Resource" path="res://data/school.tres" id="14_school"]
+[ext_resource type="Resource" path="res://data/university.tres" id="15_university"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
 sky_top_color = Color(0.36, 0.56, 0.82, 1)
@@ -103,6 +105,8 @@ home_type = ExtResource("8_home")
 factory_type = ExtResource("9_factory")
 office_type = ExtResource("10_office")
 park_type = ExtResource("12_park")
+school_type = ExtResource("14_school")
+university_type = ExtResource("15_university")
 
 [node name="HUD" parent="." node_paths=PackedStringArray("simulation", "builder", "land_value_overlay") instance=ExtResource("11_hud")]
 simulation = NodePath("../Simulation")

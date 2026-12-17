@@ -5,7 +5,7 @@ extends Node3D
 
 signal tool_changed(tool: Tool)
 
-enum Tool { NONE, ROAD, HOME, FACTORY, OFFICE, BULLDOZE, PARK }
+enum Tool { NONE, ROAD, HOME, FACTORY, OFFICE, BULLDOZE, PARK, SCHOOL, UNIVERSITY }
 
 @export var grid: CityGrid
 @export var simulation: Simulation
@@ -18,6 +18,8 @@ enum Tool { NONE, ROAD, HOME, FACTORY, OFFICE, BULLDOZE, PARK }
 @export var factory_type: BuildingType
 @export var office_type: BuildingType
 @export var park_type: BuildingType
+@export var school_type: BuildingType
+@export var university_type: BuildingType
 
 @export_group("Rules")
 ## Share of the cost you get back when you bulldoze something.
@@ -40,6 +42,7 @@ var _ghost_ok_material: StandardMaterial3D
 var _ghost_bad_material: StandardMaterial3D
 var _bulldoze_material: StandardMaterial3D
 var _cost_label: Label3D
+var _range_disc: MeshInstance3D
 
 
 func _ready() -> void:
@@ -53,6 +56,19 @@ func _ready() -> void:
 	_ghost_ok_material = _make_ghost_material(GHOST_OK)
 	_ghost_bad_material = _make_ghost_material(GHOST_BAD)
 	_bulldoze_material = _make_ghost_material(BULLDOZE_COLOR)
+
+	# A see-through disc that shows how far a school reaches.
+	_range_disc = MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = 1.0
+	disc.bottom_radius = 1.0
+	disc.height = 0.05
+	disc.radial_segments = 48
+	disc.material = _make_ghost_material(Color(1.0, 0.85, 0.4, 0.18))
+	_range_disc.mesh = disc
+	_range_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_range_disc.visible = false
+	add_child(_range_disc)
 
 	_cost_label = Label3D.new()
 	_cost_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -89,6 +105,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		set_tool(Tool.BULLDOZE)
 	elif event.is_action_pressed("tool_park"):
 		set_tool(Tool.PARK)
+	elif event.is_action_pressed("tool_school"):
+		set_tool(Tool.SCHOOL)
+	elif event.is_action_pressed("tool_university"):
+		set_tool(Tool.UNIVERSITY)
 	elif event.is_action_pressed("cancel"):
 		_cancel()
 	elif event is InputEventMouseButton:
@@ -183,7 +203,7 @@ func _evaluate(cells: Array[Vector2i]) -> Dictionary:
 			result.cost = acting.size() * road_type.cost
 			if acting.is_empty():
 				result.reason = "Taken"
-		Tool.HOME, Tool.FACTORY, Tool.OFFICE, Tool.PARK:
+		Tool.HOME, Tool.FACTORY, Tool.OFFICE, Tool.PARK, Tool.SCHOOL, Tool.UNIVERSITY:
 			var cell: Vector2i = cells[0]
 			if not grid.is_free(cell):
 				result.reason = "Taken"
@@ -241,6 +261,10 @@ func _tool_type() -> BuildingType:
 			return office_type
 		Tool.PARK:
 			return park_type
+		Tool.SCHOOL:
+			return school_type
+		Tool.UNIVERSITY:
+			return university_type
 	return null
 
 
@@ -256,6 +280,12 @@ func _update_preview() -> void:
 		_outline.position = grid.cell_to_world(_hover_cell)
 
 	var show_ghosts: bool = current_tool != Tool.NONE and (_hover_on_map or _dragging)
+	var tool_type: BuildingType = _tool_type()
+	_range_disc.visible = show_ghosts and tool_type != null and tool_type.service_radius > 0
+	if _range_disc.visible:
+		var radius: float = (tool_type.service_radius + 0.5) * grid.cell_size
+		_range_disc.scale = Vector3(radius, 1.0, radius)
+		_range_disc.position = grid.cell_to_world(_hover_cell) + Vector3(0.0, 0.1, 0.0)
 	if not show_ghosts:
 		_hide_ghosts_from(0)
 		_cost_label.visible = false
@@ -303,6 +333,8 @@ func _ghost_height(cell: Vector2i) -> float:
 		return Building.ROAD_HEIGHT + 0.08
 	if current_tool == Tool.PARK:
 		return 1.0
+	if current_tool == Tool.SCHOOL or current_tool == Tool.UNIVERSITY:
+		return Building.LEVEL_HEIGHT * _tool_type().height_levels
 	return Building.LEVEL_HEIGHT
 
 

@@ -45,6 +45,19 @@ enum State { PLAYING, PAUSED, GAME_OVER, WON }
 ## Homes need at least this land value to reach level 3.
 @export_range(0.0, 1.0) var land_value_for_level_3: float = 0.6
 
+@export_group("Education")
+## Share of a school's students that finish school each month.
+@export_range(0.0, 1.0) var school_graduation_rate: float = 0.15
+## Share of a university's students that finish university each month.
+@export_range(0.0, 1.0) var university_graduation_rate: float = 0.1
+## Offices need at least this share of educated people in the city to reach level 2.
+@export_range(0.0, 1.0) var educated_share_for_office_level_2: float = 0.3
+## Offices need at least this share of university graduates to reach level 3.
+@export_range(0.0, 1.0) var graduate_share_for_office_level_3: float = 0.15
+## Extra tax per month from each educated resident, and from each graduate on top.
+@export var tax_bonus_educated: int = 1
+@export var tax_bonus_graduate: int = 1
+
 var money: int = 0
 var month: int = 1
 var population: int = 0
@@ -65,6 +78,8 @@ var _smoky_homes: Dictionary[Building, bool] = {}
 ## Land value of every cell, 0 to 1. Index = cell.y * grid_size + cell.x.
 var land_value := PackedFloat32Array()
 var _land_value_dirty: bool = false
+var educated: int = 0
+var graduates: int = 0
 var _timer: Timer
 
 
@@ -249,6 +264,11 @@ func run_month() -> void:
 		for i: int in leaving:
 			by_size[i].occupants = maxi(0, by_size[i].occupants - 1)
 	population = maxi(0, _sum_occupants(homes))
+	for home: Building in homes:
+		home.clamp_education()
+
+	# 5b. Education: schools and universities teach the people around them.
+	_educate(city.services, homes)
 
 	# 5. Jobs.
 	filled_jobs = _assign_jobs(homes, factories, offices)
@@ -259,6 +279,7 @@ func run_month() -> void:
 	for home: Building in homes:
 		if home.connected:
 			resident_tax += home.occupants * tax_per_resident * (0.75 + 0.5 * get_land_value(home.cell))
+			resident_tax += home.educated * tax_bonus_educated + home.graduates * tax_bonus_graduate
 	var income: int = roundi(resident_tax) + filled_jobs * tax_per_job
 	var upkeep: int = 0
 	for building: Building in grid.get_all_buildings():
@@ -292,6 +313,7 @@ func _count() -> Dictionary:
 	var offices: Array[Building] = []
 	var roads: int = 0
 	var parks: int = 0
+	var services: Array[Building] = []
 	factory_jobs = 0
 	office_jobs = 0
 	for building: Building in grid.get_all_buildings():
@@ -308,8 +330,10 @@ func _count() -> Dictionary:
 				office_jobs += building.capacity()
 			BuildingType.Kind.PARK:
 				parks += 1
+			BuildingType.Kind.SCHOOL, BuildingType.Kind.UNIVERSITY:
+				services.append(building)
 	population = _sum_occupants(homes)
-	return {"homes": homes, "factories": factories, "offices": offices, "roads": roads, "parks": parks}
+	return {"homes": homes, "factories": factories, "offices": offices, "roads": roads, "parks": parks, "services": services}
 
 
 func _update_demand(_city: Dictionary) -> void:
@@ -398,11 +422,81 @@ func can_level_up(building: Building) -> bool:
 	var needed_population: int = population_for_level_2 if building.level == 1 else population_for_level_3
 	if population < needed_population:
 		return false
+	if building.type.kind == BuildingType.Kind.OFFICE:
+		if building.level == 1 and educated_share() < educated_share_for_office_level_2:
+			return false
+		if building.level == 2 and graduate_share() < graduate_share_for_office_level_3:
+			return false
 	if building.is_home() and _smoky_homes.has(building):
 		return false
 	if building.is_home() and building.level == 2 and get_land_value(building.cell) < land_value_for_level_3:
 		return false
 	return true
+
+
+func educated_share() -> float:
+	return float(educated) / population if population > 0 else 0.0
+
+
+func graduate_share() -> float:
+	return float(graduates) / population if population > 0 else 0.0
+
+
+## Homes a service building reaches: within its radius, or the whole city if the radius is 0.
+func homes_served_by(service: Building, homes: Array[Building]) -> Array[Building]:
+	var radius: int = service.type.service_radius
+	if radius <= 0:
+		return homes
+	var result: Array[Building] = []
+	for dx: int in range(-radius, radius + 1):
+		for dy: int in range(-radius, radius + 1):
+			if dx * dx + dy * dy > radius * radius:
+				continue
+			var other: Building = grid.get_building(service.cell + Vector2i(dx, dy))
+			if other != null and other.is_home():
+				result.append(other)
+	return result
+
+
+## Each school takes uneducated residents near it as students (up to its seats),
+## and each month some of them finish school. Universities do the same with
+## educated residents anywhere in the city, turning them into graduates.
+func _educate(services: Array[Building], homes: Array[Building]) -> void:
+	for service: Building in services:
+		service.occupants = 0
+		if not service.connected:
+			continue
+		var is_university: bool = service.type.kind == BuildingType.Kind.UNIVERSITY
+		var seats: int = service.capacity()
+		var learners: Array[Building] = []
+		var counts: Array[int] = []
+		for home: Building in homes_served_by(service, homes):
+			if seats <= 0:
+				break
+			var can_learn: int = (home.educated - home.graduates) if is_university else (home.occupants - home.educated)
+			var take: int = mini(can_learn, seats)
+			if take > 0:
+				learners.append(home)
+				counts.append(take)
+				seats -= take
+		service.occupants = service.capacity() - seats
+		var rate: float = university_graduation_rate if is_university else school_graduation_rate
+		var finishing: int = ceili(service.occupants * rate)
+		for i: int in learners.size():
+			if finishing <= 0:
+				break
+			var done: int = mini(counts[i], finishing)
+			if is_university:
+				learners[i].graduates += done
+			else:
+				learners[i].educated += done
+			finishing -= done
+	educated = 0
+	graduates = 0
+	for home: Building in homes:
+		home.clamp_education()
+		educated += home.educated
+		graduates += home.graduates
 
 
 func _join(a: Array[Building], b: Array[Building], c: Array[Building]) -> Array[Building]:
@@ -437,4 +531,6 @@ func _emit_stats(money_change: int, income: int = 0, upkeep: int = 0, level_ups:
 		"attractiveness": attractiveness,
 		"level_ups": level_ups,
 		"months_in_debt": _months_in_debt,
+		"educated": educated,
+		"graduates": graduates,
 	})

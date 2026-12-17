@@ -25,6 +25,7 @@ The full design is in [`docs/city-builder-prototype.md`](docs/city-builder-proto
 | Pause | Space or the Pause button; ×1 and ×3 change the speed |
 | Park | 6 |
 | Land value view | L (or the toolbar button) |
+| School / University | 7 / 8 |
 
 ## How to play
 
@@ -48,6 +49,7 @@ it's game over.
 ## Later phases
 
 - [x] **Phase 2: Parks and land value** (branch `phase-2-parks`). Parks cost $150 and $3 a month, need no road, and raise land value within 4 cells. Factory smoke lowers it. Homes on valuable land pay up to 25% more tax, and level 3 homes need land value of at least 60%. Press L to see land value on the map (red = low, yellow = medium, blue = high).
+- [x] **Phase 3: Education** (branch `phase-3-education`). Schools ($800, $20 a month) teach up to 60 uneducated residents within 8 cells, and about 15% of them finish each month. A university ($2,000, $50 a month) serves the whole city: up to 120 educated residents, and 10% graduate each month. Educated residents pay $1 more tax, and graduates pay $1 more on top of that. Offices need 30% of people educated to reach level 2, and 15% graduates to reach level 3.
 
 ## Project layout
 

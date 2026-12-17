@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="BuildingType" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/building_type.gd" id="1_type"]
+
+[resource]
+script = ExtResource("1_type")
+id = &"school"
+display_name = "School"
+kind = 5
+cost = 800
+capacity = Array[int]([60])
+color = Color(0.93, 0.45, 0.3, 1)
+upkeep = 20
+needs_road = true
+service_radius = 8
+height_levels = 1.5

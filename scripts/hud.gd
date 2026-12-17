@@ -38,6 +38,8 @@ func _ready() -> void:
 		Builder.Tool.OFFICE: %OfficeButton,
 		Builder.Tool.BULLDOZE: %BulldozeButton,
 		Builder.Tool.PARK: %ParkButton,
+		Builder.Tool.SCHOOL: %SchoolButton,
+		Builder.Tool.UNIVERSITY: %UniversityButton,
 	}
 	var land_value_button: Button = %LandValueButton
 	land_value_button.pressed.connect(land_value_overlay.toggle)
@@ -103,8 +105,10 @@ func _on_month_passed(stats: Dictionary) -> void:
 	_tween_bar(_homes_bar, stats.demand_homes)
 	_tween_bar(_factories_bar, stats.demand_factories)
 	_tween_bar(_offices_bar, stats.demand_offices)
-	_info_label.text = "Jobs %d / %d    Attractiveness %d%%" % [
-		stats.filled_jobs, stats.factory_jobs + stats.office_jobs, roundi(stats.attractiveness * 100.0)]
+	var people: int = maxi(1, stats.population)
+	_info_label.text = "Jobs %d / %d    Attractiveness %d%%\nEducated %d%%    Graduates %d%%" % [
+		stats.filled_jobs, stats.factory_jobs + stats.office_jobs, roundi(stats.attractiveness * 100.0),
+		roundi(100.0 * stats.educated / people), roundi(100.0 * stats.graduates / people)]
 	var change: int = stats.money_change
 	if change != 0:
 		_float_money_text(change)

@@ -208,9 +208,9 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -470.0
+offset_left = -10.0
 offset_top = -72.0
-offset_right = 470.0
+offset_right = 10.0
 offset_bottom = -12.0
 grow_horizontal = 2
 grow_vertical = 0
@@ -230,7 +230,7 @@ alignment = 1
 
 [node name="RoadButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(120, 40)
+custom_minimum_size = Vector2(96, 40)
 layout_mode = 2
 focus_mode = 0
 toggle_mode = true
@@ -238,7 +238,7 @@ text = "1  Road  $10"
 
 [node name="HomeButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(120, 40)
+custom_minimum_size = Vector2(96, 40)
 layout_mode = 2
 focus_mode = 0
 toggle_mode = true
@@ -246,7 +246,7 @@ text = "2  Home  $100"
 
 [node name="FactoryButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(120, 40)
+custom_minimum_size = Vector2(96, 40)
 layout_mode = 2
 focus_mode = 0
 toggle_mode = true
@@ -254,7 +254,7 @@ text = "3  Factory  $300"
 
 [node name="OfficeButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(120, 40)
+custom_minimum_size = Vector2(96, 40)
 layout_mode = 2
 focus_mode = 0
 toggle_mode = true
@@ -262,7 +262,7 @@ text = "4  Office  $400"
 
 [node name="BulldozeButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(120, 40)
+custom_minimum_size = Vector2(96, 40)
 layout_mode = 2
 focus_mode = 0
 toggle_mode = true
@@ -270,15 +270,31 @@ text = "5  Bulldoze"
 
 [node name="ParkButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(120, 40)
+custom_minimum_size = Vector2(96, 40)
 layout_mode = 2
 focus_mode = 0
 toggle_mode = true
 text = "6  Park  $150"
 
+[node name="SchoolButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(110, 40)
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+text = "7  School  $800"
+
+[node name="UniversityButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(110, 40)
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+text = "8  University  $2,000"
+
 [node name="LandValueButton" type="Button" parent="Root/Toolbar/Margin/Tools"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(120, 40)
+custom_minimum_size = Vector2(96, 40)
 layout_mode = 2
 focus_mode = 0
 toggle_mode = true

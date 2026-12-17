@@ -20,6 +20,10 @@ var type: BuildingType
 var cell: Vector2i
 var level: int = 1
 var occupants: int = 0
+## Homes only: how many residents finished school, and how many of those also
+## finished university. Always graduates <= educated <= occupants.
+var educated: int = 0
+var graduates: int = 0
 ## True when the building touches a road on one of its 4 sides.
 var connected: bool = true:
 	set = _set_connected
@@ -66,6 +70,17 @@ func is_park() -> bool:
 	return type.kind == BuildingType.Kind.PARK
 
 
+## Schools and universities: they serve the people around them.
+func is_service() -> bool:
+	return type.kind == BuildingType.Kind.SCHOOL or type.kind == BuildingType.Kind.UNIVERSITY
+
+
+## Makes sure educated and graduates never exceed the number of residents.
+func clamp_education() -> void:
+	educated = clampi(educated, 0, occupants)
+	graduates = clampi(graduates, 0, educated)
+
+
 func is_workplace() -> bool:
 	return type.kind == BuildingType.Kind.FACTORY or type.kind == BuildingType.Kind.OFFICE
 
@@ -83,6 +98,8 @@ func target_height() -> float:
 		return ROAD_HEIGHT
 	if is_park():
 		return PARK_HEIGHT
+	if is_service():
+		return LEVEL_HEIGHT * type.height_levels
 	return LEVEL_HEIGHT * level
 
 
