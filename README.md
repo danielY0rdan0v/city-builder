@@ -6,7 +6,7 @@ The full design is in [`docs/city-builder-prototype.md`](docs/city-builder-proto
 
 ## Play it (Windows)
 
-**[Download City Builder for Windows, with the Kenney City Kit look](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-kenney-windows.zip)** (newest version)
+**[Download City Builder for Windows, with the Kenney City Kit look](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-kenney-windows.zip)** (newest version, 39 MB zip)
 
 ![The Kenney City Kit look](docs/screenshots/phase-7/k_2_town_wide.png)
 
