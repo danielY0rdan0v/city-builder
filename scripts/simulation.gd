@@ -136,6 +136,8 @@ var power_grace_months: int = 12
 ## Months left before buildings without water or sewage suffer. 0 = needed now.
 var water_grace_months: int = 12
 var traffic_score: float = 1.0
+## Start of the current timing lap in run_month (for the F3 panel).
+var _lap_start: int = 0
 ## Per cell (index = y * grid_size + x), worked out every month:
 ## traffic_load = commuters passing, traffic_dist = road steps to the nearest
 ## workplace (-1 = no road or no way to work), traffic_next = the next road cell
@@ -348,6 +350,8 @@ func _on_month_timer() -> void:
 func run_month() -> void:
 	if state == State.GAME_OVER:
 		return
+	var month_start: int = Time.get_ticks_usec()
+	_lap_start = month_start
 
 	# 1. Count up.
 	var city: Dictionary = _count()
@@ -355,11 +359,14 @@ func run_month() -> void:
 	var factories: Array[Building] = city.factories
 	var offices: Array[Building] = city.offices
 	var total_jobs: int = factory_jobs + office_jobs
+	_lap("count")
 	if power != null:
 		power.recompute()
 		_cover_dirty = true
+	_lap("power")
 	if water != null:
 		water.recompute()
+	_lap("water")
 
 	if _land_value_dirty or _smoke_map.is_empty():
 		_recompute_land_value()
@@ -368,14 +375,17 @@ func run_month() -> void:
 	for home: Building in homes:
 		if _smoke_map[home.cell.y * size + home.cell.x] == 1:
 			_smoky_homes[home] = true
+	_lap("land value")
 
 	_refresh_covers()
 	safety = _compute_safety(homes)
+	_lap("covers")
 
 	# 2. Demand, then happiness (moving in uses it). Happiness uses last
 	# month's jobs and traffic jams, and this month's smoke, land value and cover.
 	_update_demand(city)
 	happiness.update_month(homes)
+	_lap("happiness")
 
 	# 3. Moving in. Happy homes fill faster (x0.5 at happiness 0, x1.5 at 100).
 	if demand_homes > 0.0:
@@ -404,15 +414,19 @@ func run_month() -> void:
 	population = maxi(0, _sum_occupants(homes))
 	for home: Building in homes:
 		home.clamp_education()
+	_lap("moving")
 
 	# 5b. Education: schools and universities teach the people around them.
 	_educate(city.services, homes)
+	_lap("education")
 
 	# 5. Jobs.
 	filled_jobs = _assign_jobs(homes, factories, offices)
+	_lap("jobs")
 
 	# 5c. Traffic: everyone drives to the nearest job along the roads.
 	_compute_traffic(homes, factories, offices)
+	_lap("traffic search")
 
 	# 6. Money. Homes without a road keep their people but pay no tax.
 	# People on valuable land pay more: from 75% (land value 0) to 125% (land value 1).
@@ -430,9 +444,11 @@ func run_month() -> void:
 
 	# 7. Level-ups.
 	var level_ups: int = _level_up(homes, factories, offices)
+	_lap("money and levels")
 
 	# 7b. Fires in buildings that no fire station covers.
 	_start_fires(homes, factories, offices)
+	_lap("fires")
 
 	# 8. Bank: milestone bonuses, loan payments and the debt counter. The game
 	# never ends by itself any more; only the bank can end it (see Bank).
@@ -450,9 +466,21 @@ func run_month() -> void:
 		if water_grace_months == 0:
 			city_event.emit("Water and sewage are now needed.")
 	_announce_unlocks()
+	_lap("bank")
 	_emit_stats(change, income, upkeep, level_ups)
 	money_changed.emit(money)
+	_lap("signals")
+	var month_ms: float = PerfStats.since(month_start)
+	PerfStats.set_last("month: total", month_ms)
+	PerfStats.add("month", month_ms)
 	month_ended.emit(month)
+
+
+## For the F3 panel: time since the last lap, saved as "month: <label>".
+func _lap(label: String) -> void:
+	var now: int = Time.get_ticks_usec()
+	PerfStats.set_last("month: " + label, (now - _lap_start) / 1000.0)
+	_lap_start = now
 
 
 func _count() -> Dictionary:

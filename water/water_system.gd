@@ -250,6 +250,7 @@ func recompute() -> void:
 		_rebuild_links()
 	_share()
 	last_ms = (Time.get_ticks_usec() - start) / 1000.0
+	PerfStats.add("water", last_ms)
 	water_changed.emit(water_used, water_made, sewage_used, sewage_cap)
 
 

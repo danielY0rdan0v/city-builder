@@ -326,6 +326,7 @@ func _update_lamps() -> void:
 # --- Driving -------------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	var started: int = Time.get_ticks_usec()
 	var running: bool = simulation.state == Simulation.State.PLAYING
 	var speed_up: float = float(simulation.speed) if running else 0.0
 	var dt: float = minf(delta, 0.1) * speed_up
@@ -342,6 +343,7 @@ func _process(delta: float) -> void:
 	_multimesh.visible_instance_count = count
 	for i: int in count:
 		_place_car(i)
+	PerfStats.add("cars", PerfStats.since(started))
 
 
 ## Moves every car on by dt game seconds. Public so tests can drive it.

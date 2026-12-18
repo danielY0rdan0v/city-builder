@@ -71,7 +71,9 @@ func autosave() -> bool:
 	if error != OK:
 		simulation.city_event.emit("Autosave failed: %s" % error_string(error))
 		return false
-	print("Autosave took %.1f ms" % ((Time.get_ticks_usec() - started) / 1000.0))
+	var took: float = PerfStats.since(started)
+	PerfStats.add("autosave", took)
+	print("Autosave took %.1f ms" % took)
 	autosaved.emit()
 	return true
 

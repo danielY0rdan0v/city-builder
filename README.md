@@ -6,11 +6,11 @@ The full design is in [`docs/city-builder-prototype.md`](docs/city-builder-proto
 
 ## Play it (Windows)
 
-**[Download City Builder for Windows, with traffic improvements](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-traffic-windows.zip)** (newest version, phase 15, about 40 MB zip)
+**[Download City Builder for Windows, with the F3 performance panel](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-performance-step1-windows.zip)** (newest version, phase 16 step 1, about 40 MB zip)
 
 ![A roundabout: cars go round anticlockwise, the arrows show the way](docs/screenshots/traffic/ring.png)
 
-Older versions: [phase 14, water and sewage](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-water-sewage-windows.zip), [phase 13, electricity](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-electricity-windows.zip), [phase 12, generated world and land plots](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-generated-world-windows.zip), [phase 11, 2×2 apartment blocks](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-multi-cell-windows.zip), [phase 10, endless mode and the bank](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-endless-bank-windows.zip), [phase 9, per-home happiness](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-happiness-windows.zip), [phase 8, build menu](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-build-menu-windows.zip), [phase 7, Kenney look with the old toolbar](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-kenney-windows.zip), [simple block models](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-windows.zip)
+Older versions: [phase 15, traffic improvements](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-traffic-windows.zip), [phase 14, water and sewage](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-water-sewage-windows.zip), [phase 13, electricity](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-electricity-windows.zip), [phase 12, generated world and land plots](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-generated-world-windows.zip), [phase 11, 2×2 apartment blocks](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-multi-cell-windows.zip), [phase 10, endless mode and the bank](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-endless-bank-windows.zip), [phase 9, per-home happiness](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-happiness-windows.zip), [phase 8, build menu](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-build-menu-windows.zip), [phase 7, Kenney look with the old toolbar](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-kenney-windows.zip), [simple block models](https://github.com/danielY0rdan0v/city-builder/raw/windows-build/CityBuilder-windows.zip)
 
 1. Download the zip and unzip it.
 2. Double-click **CityBuilder.exe**. You don't need to install anything.
@@ -57,6 +57,7 @@ Controls: WASD to move, mouse wheel to zoom, Q/E to turn, B for the build menu, 
 | One way roads | Direction card (Roads tab): drag along a road to make it one way in the drag direction, drag the same way again for two way; click a cell to cycle |
 | Traffic lights / Roundabout | Cards in the Roads tab: click a crossroads for lights (click again to remove), click the middle of a 3×3 area for a roundabout |
 | Bridges | Drag a road or avenue over a river or the sea |
+| Performance panel | F3 shows frame rate, draw calls and how long each part of the month took; F4 copies the numbers. Frames over 50 ms are written to `perf_log.txt` in the game's user folder (Windows: `%APPDATA%\Godot\app_userdata\City Builder\`) |
 
 ## How to play
 
@@ -109,7 +110,11 @@ if you can't (or won't) borrow back above $0, the bank takes your city.
 ![One way roads with arrows](docs/screenshots/traffic/one-way.png)
 ![Traffic lights: green north-south, red east-west](docs/screenshots/traffic/lights.png)
 
-Each phase branch includes all the phases before it, so `phase-15-traffic` is the newest full game.
+- [ ] **Phase 16: Performance** (branch `phase-16-performance`, brief in [`docs/briefs/performance.md`](docs/briefs/performance.md)). Step 1 is done: **F3** opens a performance panel with FPS, the slowest frame of the last 2 s, draw calls, cars, and how long each part of the last month, the build preview, power, water and the autosave took (orange over 4 ms, red over 16 ms). **F4** copies the numbers. Every frame over 50 ms writes a line such as `SLOW 212 ms at month 37: month 96 ms, month: traffic search 80 ms` to `perf_log.txt`. The fixes (graphics setting, tree chunks, no month freeze, cheaper cars, cheaper build preview) come next, based on the numbers.
+
+![The F3 performance panel](docs/screenshots/perf/panel.png)
+
+Each phase branch includes all the phases before it, so `phase-16-performance` is the newest full game.
 
 ## Credits
 
@@ -139,6 +144,7 @@ Each phase branch includes all the phases before it, so `phase-15-traffic` is th
 | `scripts/building_models.gd` | The simple models, built from basic shapes |
 | `scripts/city_renderer.gd` | Draws all buildings with MultiMeshes |
 | `scripts/save_game.gd` | Saving and loading |
+| `perf/perf_stats.gd`, `perf/perf_monitor.gd` | Timing reports and the F3 panel / slow-frame log |
 | `scripts/traffic.gd` | Cars (gaps, lights, giving way), traffic light lamps and the traffic view |
 | `scripts/builder.gd` | Mouse to grid, ghost preview, placing and bulldozing |
 | `scripts/simulation.gd` | Money, population, demand and the monthly simulation |

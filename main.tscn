@@ -1,4 +1,4 @@
-[gd_scene load_steps=40 format=3]
+[gd_scene load_steps=41 format=3]
 
 [ext_resource type="Script" path="res://scripts/camera_rig.gd" id="1_rig"]
 [ext_resource type="Shader" path="res://shaders/ground_grid.gdshader" id="2_grid"]
@@ -48,6 +48,7 @@
 [ext_resource type="Resource" path="res://data/direction.tres" id="46_dir"]
 [ext_resource type="Resource" path="res://data/traffic_lights.tres" id="47_lights"]
 [ext_resource type="Resource" path="res://data/roundabout.tres" id="48_ring"]
+[ext_resource type="Script" path="res://perf/perf_monitor.gd" id="49_perf"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
 sky_top_color = Color(0.36, 0.56, 0.82, 1)
@@ -269,3 +270,9 @@ save_game = NodePath("../SaveGame")
 traffic = NodePath("../Traffic")
 happiness_view = NodePath("../HappinessView")
 bank = NodePath("../Bank")
+
+[node name="PerfMonitor" type="CanvasLayer" parent="." node_paths=PackedStringArray("simulation", "traffic", "save_game")]
+script = ExtResource("49_perf")
+simulation = NodePath("../Simulation")
+traffic = NodePath("../Traffic")
+save_game = NodePath("../SaveGame")

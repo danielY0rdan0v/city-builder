@@ -175,8 +175,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(_delta: float) -> void:
+	var started: int = Time.get_ticks_usec()
 	_update_hover(get_viewport().get_mouse_position())
 	_update_preview()
+	PerfStats.add("build preview", PerfStats.since(started))
 
 
 ## Turns the next big building a quarter turn clockwise.
@@ -405,6 +407,12 @@ func _evaluate(cells: Array[Vector2i]) -> Dictionary:
 
 
 func _apply(cells: Array[Vector2i]) -> void:
+	var started: int = Time.get_ticks_usec()
+	_apply_plan(cells)
+	PerfStats.add("building", PerfStats.since(started))
+
+
+func _apply_plan(cells: Array[Vector2i]) -> void:
 	var plan: Dictionary = _evaluate(cells)
 	if not plan.valid:
 		if sfx != null:

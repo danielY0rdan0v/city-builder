@@ -118,6 +118,7 @@ func recompute() -> void:
 		_rebuild_links()
 	_share_power()
 	last_ms = (Time.get_ticks_usec() - start) / 1000.0
+	PerfStats.add("power", last_ms)
 	_after_build = false
 	power_changed.emit(wanted, produced, unpowered_count)
 
